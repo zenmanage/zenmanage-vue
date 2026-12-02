@@ -1,6 +1,7 @@
 import { DefaultsCollection, type Flag, type FlagManager, type FlagValue } from '@zenmanage/sdk';
 import { buildBootstrapPayload } from './bootstrap';
 import { createServerClient } from './client';
+import { readFlag } from './read';
 import type {
   BootstrapPayload,
   ServerBootstrapInput,
@@ -51,7 +52,8 @@ export async function preloadServerFlags(input: ServerFlagsInput): Promise<FlagM
 /**
  * Evaluates a flag and returns its value as the type of `fallback`: a boolean, number or
  * string, or a JSON object or array. A literal fallback (`'control'`, `false`) gives the
- * widened type (`string`, `boolean`), so the result can be compared with other values.
+ * widened type (`string`, `boolean`), so the result can be compared with other values. A flag of
+ * another type isn't converted: it reads as `false`, `0`, `''` or `{}`.
  *
  * `fallback` is also the default, for a flag that doesn't exist or when the API can't be
  * reached. A `defaultValue` in `input`, or an entry for the key in `input.defaults`, is more
@@ -66,19 +68,7 @@ export async function getFlagValue<T extends FlagValue>(
   const hasOwnDefault = input.defaultValue !== undefined || input.defaults?.has(input.key) === true;
   const flag = await getServerFlag(hasOwnDefault ? input : { ...input, defaultValue: fallback });
 
-  if (typeof fallback === 'boolean') {
-    return flag.asBool() as WidenFlagValue<T>;
-  }
-
-  if (typeof fallback === 'number') {
-    return flag.asNumber() as WidenFlagValue<T>;
-  }
-
-  if (typeof fallback === 'string') {
-    return flag.asString() as WidenFlagValue<T>;
-  }
-
-  return flag.asJson() as WidenFlagValue<T>;
+  return readFlag(flag, fallback);
 }
 
 /**

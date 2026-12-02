@@ -123,6 +123,38 @@ describe('hydration', () => {
     expect(warnings.some((warning) => warning.includes('Hydration'))).toBe(true);
   });
 
+  it('hydrates a flag read as another type, which the server rendered as off', async () => {
+    installFakeApi([flag('limit', 7)]);
+    const Mistyped = defineComponent({
+      render: () => h(FlagOutput, { flagKey: 'limit', fallback: true, id: 'm' }),
+    });
+    const client = new Zenmanage({
+      environmentToken: 'srv_test_server_key',
+      enableUsageReporting: false,
+    });
+    const server = createZenmanagePlugin({ client });
+    const html = await renderToString(createSSRApp(Mistyped).use(server));
+    expect(html).toContain('false|ready');
+
+    const container = document.createElement('div');
+    container.innerHTML = html;
+    document.body.appendChild(container);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    createSSRApp(Mistyped)
+      .use(
+        createZenmanagePlugin({
+          environmentToken: CLIENT_KEY,
+          enableUsageReporting: false,
+          bootstrap: await server.runtime.getBootstrapPayload(),
+        })
+      )
+      .mount(container);
+    await nextTick();
+
+    expect(warn).not.toHaveBeenCalled();
+    expect(text('m')).toBe('false|ready');
+  });
+
   it('ignores a bootstrapped value of a different type than the composable asks for', async () => {
     installFakeApi([flag('limit', 7)]);
     const container = document.createElement('div');

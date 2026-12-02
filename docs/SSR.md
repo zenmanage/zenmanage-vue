@@ -125,4 +125,4 @@ const enabled = await getFlagValue({ environmentToken, key: 'new-checkout', cont
 const payload = await getBootstrapPayload({ environmentToken, context, keys: ['new-checkout'] });
 ```
 
-`getFlagValue` uses its second argument as the default for a flag that doesn't exist or when the API can't be reached.
+`getFlagValue` reads the flag as the type of its second argument and uses it as the default for a flag that doesn't exist or when the API can't be reached. A flag of another type isn't converted: it reads as `false`, `0`, `''` or `{}`.

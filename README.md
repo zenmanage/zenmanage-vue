@@ -28,7 +28,7 @@ This package extends [`@zenmanage/sdk`](https://www.npmjs.com/package/@zenmanage
 npm install @zenmanage/vue @zenmanage/sdk vue
 ```
 
-Requires Vue 3.4 or newer and `@zenmanage/sdk` 3.5.1 or newer.
+Requires Vue 3.4 or newer and `@zenmanage/sdk` 4.0.0 or newer.
 
 ## Key Compatibility
 
@@ -131,6 +131,21 @@ const { value, flag, isLoading, error, refresh } = useFlag('checkout-v2', false)
 
 `useFlag('k', false).value.value` is typed `boolean`, and `useFlag('k', 'control').value.value` is `string`. Not the literals `false` and `'control'`.
 
+#### Flag types
+
+Read each flag with a default of its own type. A flag of another type isn't converted:
+
+| Default you pass     | Flag of that type | Flag of any other type |
+| -------------------- | ----------------- | ---------------------- |
+| boolean              | its value         | `false`                |
+| string               | its value         | `''`                   |
+| number               | its value         | `0`                    |
+| JSON object or array | its value         | `{}`                   |
+
+So `useVariant` on a boolean flag gives `''`, not `'true'`, and `useBooleanFlag` on a number flag is `false`, even with a default of `true`. Your default applies when the flag doesn't exist or can't be loaded.
+
+`flag` is the `@zenmanage/sdk` flag itself. To read a boolean from it, use `isEnabled()`: its `asBool()` is `true` for every string, number and JSON flag.
+
 `key` can be a ref or a getter. When it changes, the composable re-evaluates and never shows the old key's value for the new one.
 
 ```ts
@@ -170,7 +185,7 @@ const copy = useConfig('hero-copy', 'Welcome');
 
 ### `FlagGate`
 
-Declarative conditional rendering. The default slot renders while the flag is on; `disabled` renders when it's off and `loading` while it resolves.
+Declarative conditional rendering. The default slot renders while the flag is on; `disabled` renders when it's off and `loading` while it resolves. Use it with boolean flags: a flag of another type counts as off.
 
 ```vue
 <FlagGate flag-key="beta-chat">
