@@ -15,6 +15,8 @@
 
 A boolean read is `true` only for a boolean flag that is on. For every other flag type it is `false`, even when your default is `true`, so `<FlagGate>` stays closed (and an inverted one renders). A flag that doesn't exist still gives your default.
 
+An array default now always gives an array. A flag that holds no array reads as `[]`, where it used to give `{}` or the flag's JSON object.
+
 **Check this before upgrading.** Look for flags you read with a default of another type than the flag's own, and change the default or the flag so they match.
 
 `getServerFlag()`, `getServerFlags()` and `useFlag().flag` hand you the `@zenmanage/sdk` flag, whose `asBool()`, `asString()` and `asNumber()` changed too. In particular, `asBool()` is now `true` for every string, number and JSON flag, including `0` and `""`. Use `isEnabled()` to read a boolean flag. See the `@zenmanage/sdk` 4.0.0 changelog.

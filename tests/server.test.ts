@@ -165,6 +165,14 @@ describe('server helpers', () => {
       );
     });
 
+    it('returns an empty array for an array fallback on a flag that holds no array', async () => {
+      installFakeApi([flag('limit', 7), flag('theme', { color: 'teal' })]);
+
+      await expect(getFlagValue({ ...base, key: 'limit' }, [9])).resolves.toEqual([]);
+      await expect(getFlagValue({ ...base, key: 'theme' }, [9])).resolves.toEqual([]);
+      await expect(getFlagValue({ ...base, key: 'missing' }, [9])).resolves.toEqual([9]);
+    });
+
     it('never turns on for a flag of another type, whatever the fallback', async () => {
       installFakeApi([
         flag('zero', 0),

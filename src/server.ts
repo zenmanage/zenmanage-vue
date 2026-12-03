@@ -53,7 +53,7 @@ export async function preloadServerFlags(input: ServerFlagsInput): Promise<FlagM
  * Evaluates a flag and returns its value as the type of `fallback`: a boolean, number or
  * string, or a JSON object or array. A literal fallback (`'control'`, `false`) gives the
  * widened type (`string`, `boolean`), so the result can be compared with other values. A flag of
- * another type isn't converted: it reads as `false`, `0`, `''` or `{}`.
+ * another type isn't converted: it reads as `false`, `0`, `''`, `{}` or `[]`.
  *
  * `fallback` is also the default, for a flag that doesn't exist or when the API can't be
  * reached. A `defaultValue` in `input`, or an entry for the key in `input.defaults`, is more

@@ -135,12 +135,15 @@ const { value, flag, isLoading, error, refresh } = useFlag('checkout-v2', false)
 
 Read each flag with a default of its own type. A flag of another type isn't converted:
 
-| Default you pass     | Flag of that type | Flag of any other type |
-| -------------------- | ----------------- | ---------------------- |
-| boolean              | its value         | `false`                |
-| string               | its value         | `''`                   |
-| number               | its value         | `0`                    |
-| JSON object or array | its value         | `{}`                   |
+| Default you pass | Flag of that type | Flag of any other type |
+| ---------------- | ----------------- | ---------------------- |
+| boolean          | its value         | `false`                |
+| string           | its value         | `''`                   |
+| number           | its value         | `0`                    |
+| JSON object      | its value         | `{}`                   |
+| array            | its array         | `[]`                   |
+
+An array default always gives an array: a JSON flag that holds an object reads as `[]` too.
 
 So `useVariant` on a boolean flag gives `''`, not `'true'`, and `useBooleanFlag` on a number flag is `false`, even with a default of `true`. Your default applies when the flag doesn't exist or can't be loaded.
 

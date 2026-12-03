@@ -62,6 +62,23 @@ describe('useFlag against the real @zenmanage/sdk', () => {
     expect(result.json.value.value).toEqual({});
   });
 
+  it('gives an array default an array, whatever the flag holds', async () => {
+    installFakeApi([
+      flag('on', true),
+      flag('limit', 7),
+      flag('mode', 'one-page'),
+      flag('theme', { color: 'teal' }),
+      flag('steps', [1, 2]),
+    ]);
+
+    const { result } = mountComposable(() =>
+      ['on', 'limit', 'mode', 'theme', 'steps'].map((key) => useFlag<number[]>(key, [9]))
+    );
+    await settled(...result);
+
+    expect(result.map((state) => state.value.value)).toEqual([[], [], [], [], [1, 2]]);
+  });
+
   it('reads a flag of another type as off, even with a default of true', async () => {
     installFakeApi([
       flag('zero', 0),
