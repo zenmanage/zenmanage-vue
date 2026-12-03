@@ -43,6 +43,70 @@ describe('useFlag against the real @zenmanage/sdk', () => {
     expect(result.promo.key.value).toBe('promo');
   });
 
+  it('does not convert a flag of another type', async () => {
+    installFakeApi([flag('on', true), flag('limit', 7), flag('numeric', '42')]);
+
+    const { result } = mountComposable(() => ({
+      variant: useVariant('on'),
+      number: useConfig('on', 100),
+      text: useFlag('limit', 'none'),
+      parsed: useFlag('numeric', 100),
+      json: useFlag('limit', { pageSize: 20 }),
+    }));
+    await settled(...Object.values(result));
+
+    expect(result.variant.variant.value).toBe('');
+    expect(result.number.value.value).toBe(0);
+    expect(result.text.value.value).toBe('');
+    expect(result.parsed.value.value).toBe(0);
+    expect(result.json.value.value).toEqual({});
+  });
+
+  it('gives an array default an array, whatever the flag holds', async () => {
+    installFakeApi([
+      flag('on', true),
+      flag('limit', 7),
+      flag('mode', 'one-page'),
+      flag('theme', { color: 'teal' }),
+      flag('steps', [1, 2]),
+    ]);
+
+    const { result } = mountComposable(() =>
+      ['on', 'limit', 'mode', 'theme', 'steps'].map((key) => useFlag<number[]>(key, [9]))
+    );
+    await settled(...result);
+
+    expect(result.map((state) => state.value.value)).toEqual([[], [], [], [], [1, 2]]);
+  });
+
+  it('reads a flag of another type as off, even with a default of true', async () => {
+    installFakeApi([
+      flag('zero', 0),
+      flag('limit', 7),
+      flag('empty', ''),
+      flag('word', 'true'),
+      flag('theme', { color: 'teal' }),
+    ]);
+
+    const { result } = mountComposable(() => [
+      ...['zero', 'limit', 'empty', 'word', 'theme'].map((key) => useBooleanFlag(key, true)),
+      useBooleanFlag('limit'),
+    ]);
+    await settled(...result);
+
+    expect(result.map((state) => state.value.value)).toEqual(Array(6).fill(false));
+    expect(result.map((state) => state.error.value)).toEqual(Array(6).fill(null));
+  });
+
+  it('keeps a boolean default for a flag that does not exist', async () => {
+    installFakeApi([]);
+
+    const { result } = mountComposable(() => useBooleanFlag('missing', true));
+    await settled(result);
+
+    expect(result.value.value).toBe(true);
+  });
+
   it('starts from the default, loading, and settles on the flag', async () => {
     installFakeApi([flag('promo', true)]);
 

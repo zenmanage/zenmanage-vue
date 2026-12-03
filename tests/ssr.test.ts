@@ -138,7 +138,7 @@ describe('the payload for the browser', () => {
 
     const { runtime } = await render(() => [h(FlagOutput, { flagKey: 'on', fallback: 'off' })]);
 
-    expect((await runtime.getBootstrapPayload()).flags).toEqual({ on: 'true' });
+    expect((await runtime.getBootstrapPayload()).flags).toEqual({ on: '' });
   });
 
   it('still describes the page when the rules could not be loaded', async () => {

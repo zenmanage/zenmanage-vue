@@ -43,6 +43,18 @@ describe('FlagGate', () => {
     await vi.waitFor(() => expect(wrapper.text()).toBe('on'));
   });
 
+  it('stays closed for a flag of another type, even with a default of true', async () => {
+    installFakeApi([flag('limit', 0), flag('mode', 'on')]);
+
+    const number = mountComponent(gate({ flagKey: 'limit', defaultValue: true }));
+    const text = mountComponent(gate({ flagKey: 'mode', defaultValue: true }));
+    const inverted = mountComponent(gate({ flagKey: 'mode', invert: true }));
+
+    await vi.waitFor(() => expect(number.wrapper.text()).toBe('off'));
+    await vi.waitFor(() => expect(text.wrapper.text()).toBe('off'));
+    await vi.waitFor(() => expect(inverted.wrapper.text()).toBe('on'));
+  });
+
   it('uses defaultValue for a flag that does not exist', async () => {
     installFakeApi([]);
 

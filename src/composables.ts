@@ -12,6 +12,7 @@ import {
 } from 'vue';
 import { useInjectedZenmanageRuntime } from './context';
 import { internalsOf } from './internal';
+import { readFlag } from './read';
 import type { UseFlagResult, UseVariantResult, WidenFlagValue, ZenmanageRuntime } from './types';
 
 interface Resolution<T> {
@@ -24,22 +25,6 @@ interface Resolution<T> {
 
 function toError(error: unknown): Error {
   return error instanceof Error ? error : new Error(String(error));
-}
-
-function coerceValue<T extends FlagValue>(flag: Flag, defaultValue: T): WidenFlagValue<T> {
-  if (typeof defaultValue === 'boolean') {
-    return flag.asBool() as WidenFlagValue<T>;
-  }
-
-  if (typeof defaultValue === 'number') {
-    return flag.asNumber() as WidenFlagValue<T>;
-  }
-
-  if (typeof defaultValue === 'string') {
-    return flag.asString() as WidenFlagValue<T>;
-  }
-
-  return flag.asJson() as WidenFlagValue<T>;
 }
 
 function sameKind(candidate: FlagValue, fallback: FlagValue): boolean {
@@ -86,7 +71,7 @@ export function useFlag<T extends FlagValue>(
       const flag = await manager.single(evaluatedKey, defaultValue);
 
       if (current === evaluation && !isDisposed) {
-        const value = coerceValue(flag, defaultValue);
+        const value = readFlag(flag, defaultValue);
         evaluated.set(evaluatedKey, value);
         resolution.value = { key: evaluatedKey, manager, flag, value, error: null };
       }
