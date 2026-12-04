@@ -28,7 +28,7 @@ This package extends [`@zenmanage/sdk`](https://www.npmjs.com/package/@zenmanage
 npm install @zenmanage/vue @zenmanage/sdk vue
 ```
 
-Requires Vue 3.4 or newer, `@zenmanage/sdk` 4.0.0 or newer, and Node.js 20 or newer for server rendering and builds.
+Requires Vue 3.4 or newer, `@zenmanage/sdk` 4.0.0 or newer, and Node.js 22 or newer for server rendering and builds.
 
 ## Key Compatibility
 
