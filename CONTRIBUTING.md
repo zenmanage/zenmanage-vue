@@ -13,7 +13,11 @@ npm run validate
 
 `tsc` (type-check) runs TypeScript 7, installed as the `@typescript/native` dev dependency. TypeScript 7 has no compiler API yet, so the tools that need one (typescript-eslint and the declaration build in tsup) get TypeScript 6 through `"typescript": "npm:@typescript/typescript6"`. That is why `package.json` has both. `npx tsc6` runs the TypeScript 6 compiler if you need to compare the two.
 
-Lockfile: generate it with npm 10 (what Node 18 to 22 ship). Both npm 10 and npm 11 install from it; a lockfile written by npm 11 fails `npm ci` on npm 10.
+Lockfile: generate it with npm 10 (what Node 20 and 22 ship). Both npm 10 and npm 11 install from it; a lockfile written by npm 11 fails `npm ci` on npm 10. npm 10 stops with `Cannot read properties of null (reading 'edgesOut')` when it changes the Vitest version. In that case, run the install with npm 11, then `npx npm@10 install --package-lock-only`, and check the result with `npx npm@10 ci`.
+
+## Dependency overrides
+
+The `overrides` in `package.json` move three indirect development dependencies off versions with security alerts: `minimatch` (under `editorconfig`), `glob` (under `js-beautify`, which `@vue/test-utils` uses) and `esbuild` (under `tsup`, which only accepts 0.27). None of them ship in the package. Remove each one once its parent accepts a fixed version.
 
 ## Branching
 
