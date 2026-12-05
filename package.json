@@ -88,7 +88,7 @@
     "prettier": "^3.3.3",
     "tsup": "^8.2.4",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
-    "vite": "^6.4.6",
+    "vite": "^8.4.0",
     "vitest": "^4.1.12",
     "vue": "^3.4.0"
   },
