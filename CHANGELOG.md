@@ -1,5 +1,15 @@
 # @zenmanage/vue
 
+## 2.1.0
+
+### Minor Changes
+
+- Moved the development tools to new major versions: ESLint (8.57.1 to 10.16.0, with the lint rules now in the flat `eslint.config.js`) and Vite (6.4.6 to 8.4.0). This adds the development dependencies `@eslint/js` 10.0.1 and `globals` 17.15.0. These updates don't change the code or what you install.
+
+### Patch Changes
+
+- Updated the development dependencies `@typescript-eslint/eslint-plugin` and `@typescript-eslint/parser` (8.73.0 to 8.74.0), `@changesets/cli` (3.0.3 to 3.1.0) and `eslint-config-prettier` (10.1.8 to 10.1.9). This also clears a medium `glob` advisory and a low `minimatch` advisory in the development tree.
+
 ## 2.0.0
 
 ### Major Changes
