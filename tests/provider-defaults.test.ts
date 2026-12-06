@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { DefaultsCollection } from '@zenmanage/sdk';
+import { Attribute, Context, DefaultsCollection } from '@zenmanage/sdk';
 import { defineComponent, h, nextTick, ref } from 'vue';
 import { describe, expect, it, vi } from 'vitest';
 import { buildBootstrapPayload } from '../src/bootstrap';
@@ -303,35 +303,225 @@ describe('plugin defaults with useFlag and useConfig', () => {
   });
 });
 
-describe('bootstrap values as defaults', () => {
-  // With rules loaded the server's seed steps aside, so what shows for a flag the rules don't
-  // contain is the collection, which the plugin fills from the bootstrap payload.
-  it('reach a read that names no default when the flag is missing', async () => {
+describe('bootstrap values', () => {
+  // The payload holds the server's answers to its own reads, for the user it rendered for. It
+  // starts the page off until the rules load. After that, only the defaults the app configured
+  // count for a read that names none.
+  const payload = () => buildBootstrapPayload({ checkout: 'one-page', beta: true });
+
+  function user(id: string): Context {
+    const context = Context.single('user', id);
+    context.addAttribute(new Attribute('plan', ['pro']));
+    return context;
+  }
+
+  async function loaded(
+    plugin: { runtime: { whenReady: () => Promise<void> } },
+    ...reads: Array<{ flag: { value: unknown } }>
+  ): Promise<void> {
+    await plugin.runtime.whenReady();
+    await vi.waitFor(() => expect(reads.every((read) => read.flag.value !== null)).toBe(true));
+  }
+
+  it('start the page off, before the rules load', async () => {
+    installFakeApi([flag('other', 1)]);
+
+    const { result } = mountComposable(
+      () => ({ variant: useVariant('checkout'), beta: useBooleanFlag('beta') }),
+      { bootstrap: payload() }
+    );
+
+    expect(result.variant.variant.value).toBe('one-page');
+    expect(result.beta.value.value).toBe(true);
+    expect(result.variant.isLoading.value).toBe(false);
+  });
+
+  it('are not defaults: a key the loaded rules lack gives the built-in default', async () => {
     installFakeApi([flag('other', 1)]);
 
     const { result, plugin } = mountComposable(
       () => ({ variant: useVariant('checkout'), beta: useBooleanFlag('beta') }),
-      { bootstrap: buildBootstrapPayload({ checkout: 'one-page', beta: true }) }
+      { bootstrap: payload() }
     );
+    await loaded(plugin, result.variant, result.beta);
+
+    expect(result.variant.variant.value).toBe('control');
+    expect(result.beta.value.value).toBe(false);
+  });
+
+  it('are not defaults for a key the plugin defaults leave out', async () => {
+    installFakeApi([flag('other', 1)]);
+
+    const { result, plugin } = mountComposable(
+      () => ({ variant: useVariant('checkout'), beta: useBooleanFlag('beta') }),
+      { defaults: entries({ unrelated: 'x' }), bootstrap: payload() }
+    );
+    await loaded(plugin, result.variant, result.beta);
+
+    expect(result.variant.variant.value).toBe('control');
+    expect(result.beta.value.value).toBe(false);
+  });
+
+  it('lose to a plugin defaults entry for the same key, once the rules have loaded', async () => {
+    installFakeApi([flag('other', 1)]);
+
+    const { result, plugin } = mountComposable(
+      () => ({ variant: useVariant('checkout'), beta: useBooleanFlag('beta') }),
+      {
+        defaults: entries({ checkout: 'from-defaults', beta: false }),
+        bootstrap: payload(),
+      }
+    );
+    // The server's seed shows until the rules have loaded and the read has been evaluated.
+    await loaded(plugin, result.variant, result.beta);
+
+    expect(result.variant.variant.value).toBe('from-defaults');
+    expect(result.beta.value.value).toBe(false);
+  });
+
+  it('still lose to a default named on the read', async () => {
+    installFakeApi([flag('other', 1)]);
+
+    const { result, plugin } = mountComposable(
+      () => ({
+        variant: useVariant('checkout', 'named'),
+        beta: useBooleanFlag('beta', false),
+      }),
+      { bootstrap: payload() }
+    );
+    await loaded(plugin, result.variant, result.beta);
+
+    expect(result.variant.variant.value).toBe('named');
+    expect(result.beta.value.value).toBe(false);
+  });
+
+  it('do not carry over to another user when the context changes', async () => {
+    installFakeApi([flag('other', 1)]);
+    const context = ref<Context | undefined>(user('server-user'));
+
+    const { result, plugin } = mountComposable(
+      () => ({ variant: useVariant('checkout'), beta: useBooleanFlag('beta') }),
+      { context, bootstrap: payload() }
+    );
+    await loaded(plugin, result.variant, result.beta);
+
+    context.value = user('someone-else');
+    await nextTick();
     await plugin.runtime.whenReady();
+    await settled(result.variant, result.beta);
     await vi.waitFor(() => expect(result.variant.flag.value).not.toBeNull());
     await vi.waitFor(() => expect(result.beta.flag.value).not.toBeNull());
 
-    expect(result.variant.variant.value).toBe('one-page');
+    expect(result.variant.variant.value).toBe('control');
+    expect(result.beta.value.value).toBe(false);
+  });
+
+  it('do not carry over to a context that changes before the first read settles', async () => {
+    installFakeApi([flag('other', 1)]);
+    const context = ref<Context | undefined>(user('server-user'));
+
+    const { result, plugin } = mountComposable(
+      () => ({ variant: useVariant('checkout'), beta: useBooleanFlag('beta') }),
+      { context, bootstrap: payload() }
+    );
+
+    context.value = user('someone-else');
+    await nextTick();
+    await plugin.runtime.whenReady();
+    await settled(result.variant, result.beta);
+    await vi.waitFor(() => expect(result.variant.flag.value).not.toBeNull());
+    await vi.waitFor(() => expect(result.beta.flag.value).not.toBeNull());
+
+    expect(result.variant.variant.value).toBe('control');
+    expect(result.beta.value.value).toBe(false);
+  });
+
+  it('leave a configured entry in place when the context changes', async () => {
+    installFakeApi([flag('other', 1)]);
+    const context = ref<Context | undefined>(user('server-user'));
+
+    const { result, plugin } = mountComposable(
+      () => ({ variant: useVariant('checkout'), beta: useBooleanFlag('beta') }),
+      {
+        context,
+        defaults: entries({ checkout: 'from-defaults', beta: true }),
+        bootstrap: buildBootstrapPayload({ checkout: 'from-server', beta: false }),
+      }
+    );
+    await loaded(plugin, result.variant, result.beta);
+
+    context.value = user('someone-else');
+    await nextTick();
+    await plugin.runtime.whenReady();
+    await settled(result.variant, result.beta);
+    await vi.waitFor(() => expect(result.variant.flag.value).not.toBeNull());
+    await vi.waitFor(() => expect(result.beta.flag.value).not.toBeNull());
+
+    expect(result.variant.variant.value).toBe('from-defaults');
     expect(result.beta.value.value).toBe(true);
   });
 
-  it('lose to the plugin defaults for the same key', async () => {
+  it('follow configured defaults that change, and never fall back to the payload', async () => {
     installFakeApi([flag('other', 1)]);
+    const defaults = ref<DefaultsCollection | undefined>(entries({ checkout: 'first' }));
 
     const { result, plugin } = mountComposable(() => useVariant('checkout'), {
-      defaults: entries({ checkout: 'from-defaults' }),
-      bootstrap: buildBootstrapPayload({ checkout: 'from-server' }),
+      defaults,
+      bootstrap: payload(),
     });
-    // The server's seed shows until the rules have loaded and the read has been evaluated.
-    await plugin.runtime.whenReady();
-    await vi.waitFor(() => expect(result.flag.value).not.toBeNull());
+    await loaded(plugin, result);
+    expect(result.variant.value).toBe('first');
 
-    expect(result.variant.value).toBe('from-defaults');
+    defaults.value = entries({ checkout: 'second' });
+    await vi.waitFor(() => expect(result.variant.value).toBe('second'));
+
+    defaults.value = undefined;
+    await vi.waitFor(() => expect(result.variant.value).toBe('control'));
+  });
+
+  describe('with FlagGate', () => {
+    it('open it for a true payload entry until the rules load, then close it', async () => {
+      installFakeApi([flag('other', 1)]);
+
+      const { wrapper, plugin } = mountComponent(gate({ flagKey: 'beta' }), {
+        bootstrap: payload(),
+      });
+
+      expect(wrapper.text()).toBe('on');
+      await plugin.runtime.whenReady();
+      await vi.waitFor(() => expect(wrapper.text()).toBe('off'));
+    });
+
+    it('stay closed for another user after the context changes', async () => {
+      installFakeApi([flag('other', 1)]);
+      const context = ref<Context | undefined>(user('server-user'));
+
+      const { wrapper, plugin } = mountComponent(gate({ flagKey: 'beta' }), {
+        context,
+        bootstrap: payload(),
+      });
+      await plugin.runtime.whenReady();
+      await vi.waitFor(() => expect(wrapper.text()).toBe('off'));
+
+      context.value = user('someone-else');
+      await nextTick();
+      await plugin.runtime.whenReady();
+      await vi.waitFor(() => expect(wrapper.text()).toBe('off'));
+      await new Promise((resolve) => setTimeout(resolve, 50));
+
+      expect(wrapper.text()).toBe('off');
+    });
+
+    it('follow a configured true entry over a false payload entry', async () => {
+      installFakeApi([flag('other', 1)]);
+
+      const { wrapper, plugin } = mountComponent(gate({ flagKey: 'beta' }), {
+        defaults: entries({ beta: true }),
+        bootstrap: buildBootstrapPayload({ beta: false }),
+      });
+      await plugin.runtime.whenReady();
+
+      await vi.waitFor(() => expect(wrapper.text()).toBe('on'));
+    });
   });
 });

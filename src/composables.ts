@@ -55,17 +55,17 @@ interface Fallback<T extends FlagValue> {
 
 /**
  * `resolveFallback` decides how the flag is read and what shows until it lands. It runs inside
- * a computed, so it follows the key and the plugin's `defaults`. With `fromCollection` the
- * returned `flag` and usage reports carry the entry as it is.
+ * a computed, so it follows the key and the plugin's configured `defaults`. With
+ * `fromCollection` the returned `flag` and usage reports carry the entry as it is.
  */
 function useEvaluation<T extends FlagValue>(
   key: MaybeRefOrGetter<string>,
-  resolveFallback: (key: string, defaults: DefaultsCollection | undefined) => Fallback<T>
+  resolveFallback: (key: string, configured: DefaultsCollection | undefined) => Fallback<T>
 ): UseFlagResult<WidenFlagValue<T>> {
   const runtime = useZenmanage();
-  const { evaluated, live, seedManager } = internalsOf(runtime);
+  const { evaluated, live, configuredDefaults, seedManager } = internalsOf(runtime);
   const currentKey = computed(() => toValue(key));
-  const fallback = computed(() => resolveFallback(currentKey.value, runtime.defaults));
+  const fallback = computed(() => resolveFallback(currentKey.value, configuredDefaults()));
   const defaultValue = computed(() => fallback.value.value);
   const resolution = shallowRef<Resolution<WidenFlagValue<T>> | null>(null);
   let evaluation = 0;
@@ -210,14 +210,16 @@ function useOptionalDefault<T extends boolean | string>(
   builtIn: T,
   readEntry: (entry: FlagValue) => T
 ): UseFlagResult<WidenFlagValue<T>> {
-  return useEvaluation<T>(key, (currentKey, defaults) => {
+  return useEvaluation<T>(key, (currentKey, configured) => {
+    // `configured` holds only what the app configured: the bootstrap payload's entries aren't
+    // defaults for other reads (see `RuntimeInternals.configuredDefaults`).
     const named = toValue(defaultValue);
 
     if (named !== undefined) {
       return { value: named, fromCollection: false };
     }
 
-    const entry = defaults?.get(currentKey);
+    const entry = configured?.get(currentKey);
 
     return entry === undefined
       ? { value: builtIn, fromCollection: false }

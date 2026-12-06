@@ -245,7 +245,12 @@ export function createRuntime(options: ZenmanagePluginOptions): ZenmanageRuntime
     dispose: () => scope.stop(),
   };
 
-  registerInternals(runtime, { evaluated, live, seedManager: manager.value });
+  registerInternals(runtime, {
+    evaluated,
+    live,
+    configuredDefaults: () => toValue(options.defaults),
+    seedManager: manager.value,
+  });
 
   return runtime;
 }

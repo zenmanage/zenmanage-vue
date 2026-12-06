@@ -231,7 +231,7 @@ A default named on the read wins over the collection, as it does in `@zenmanage/
 
 The same value shows while the flag loads. An entry is read like a flag of its own type: for `useVariant`, an entry that isn't a string reads as `""`, and only a boolean `true` entry turns `useBooleanFlag` or `FlagGate` on (or off, with `invert`).
 
-Values from a server [bootstrap payload](#server-side-rendering) join the collection, and your `defaults` win where both name a key.
+Only the entries you configure count. A server [bootstrap payload](#server-side-rendering) starts the page off, until the rules load, but its values aren't defaults for `useVariant`, `useBooleanFlag` or `FlagGate`: a flag the loaded rules don't hold gives your entry, else `'control'` or `false`, for any user.
 
 ## Usage Patterns
 
