@@ -301,6 +301,27 @@ describe('plugin defaults with useFlag and useConfig', () => {
     expect(result.flag.value.value).toBe(false);
     expect(result.config.value.value).toBe(10);
   });
+
+  it('keep the default the read names, with a payload and configured entries for the same keys', async () => {
+    installFakeApi([flag('other', 1)]);
+
+    const { result, plugin } = mountComposable(
+      () => ({
+        flag: useFlag('beta', false),
+        config: useConfig('limit', 10),
+      }),
+      {
+        defaults: entries({ beta: true, limit: 99 }),
+        bootstrap: buildBootstrapPayload({ beta: true, limit: 50 }),
+      }
+    );
+    await plugin.runtime.whenReady();
+    await vi.waitFor(() => expect(result.flag.flag.value).not.toBeNull());
+    await vi.waitFor(() => expect(result.config.flag.value).not.toBeNull());
+
+    expect(result.flag.value.value).toBe(false);
+    expect(result.config.value.value).toBe(10);
+  });
 });
 
 describe('bootstrap values', () => {
