@@ -1,8 +1,9 @@
 import { defineComponent } from 'vue';
-import { useFlag } from './composables';
+import { useGateFlag } from './composables';
 
 /**
- * Renders its default slot while the flag is on. Slots:
+ * Renders its default slot while the flag is on. Without a `defaultValue`, a missing flag takes
+ * the plugin's `defaults` entry, else `false`. Slots:
  *
  * - `default`: the flag is on (or off, with `invert`)
  * - `disabled`: the flag is off
@@ -12,11 +13,16 @@ export const FlagGate = defineComponent({
   name: 'FlagGate',
   props: {
     flagKey: { type: String, required: true },
-    defaultValue: { type: Boolean, default: false },
+    // `undefined`, not `false`: Vue casts an absent Boolean prop to `false`, which would hide
+    // "no default named" from the plugin's `defaults`.
+    defaultValue: { type: Boolean, default: undefined },
     invert: { type: Boolean, default: false },
   },
   setup(props, { slots }) {
-    const { value, isLoading } = useFlag<boolean>(() => props.flagKey, props.defaultValue);
+    const { value, isLoading } = useGateFlag(
+      () => props.flagKey,
+      () => props.defaultValue
+    );
 
     return () => {
       if (isLoading.value) {
