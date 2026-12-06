@@ -1,4 +1,4 @@
-import type { FlagManager, FlagValue } from '@zenmanage/sdk';
+import type { DefaultsCollection, FlagManager, FlagValue } from '@zenmanage/sdk';
 import type { ShallowRef } from 'vue';
 import type { ZenmanageRuntime } from './types';
 
@@ -14,6 +14,13 @@ export interface RuntimeInternals {
    * value" apart from "the SDK fell back to the default because nothing loaded".
    */
   live: ShallowRef<ReadonlySet<string> | null>;
+  /**
+   * The `defaults` the app configured, without the entries taken from a bootstrap payload. Those
+   * are the server's answers to its own reads, for the user it rendered for, so a read that names
+   * no default doesn't fall back to them: the payload only seeds what shows until the rules load.
+   * Reads the option on every call, so a ref or getter is followed inside a computed.
+   */
+  configuredDefaults: () => DefaultsCollection | undefined;
   /**
    * The manager the bootstrap payload was evaluated for. Once the context or defaults change
    * the runtime has another one, and the server's values no longer apply to it.
