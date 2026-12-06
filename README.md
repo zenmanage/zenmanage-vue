@@ -102,7 +102,7 @@ Options:
 - `enableUsageReporting?`: usage reporting toggle
 - `logger?`: custom logger
 - `context?`: base `Context` to evaluate with. A ref or getter works
-- `defaults?`: `DefaultsCollection` fallback values. A ref or getter works
+- `defaults?`: `DefaultsCollection` fallback values, used by reads that don't name a default of their own. A ref or getter works. See [Plugin Defaults](#plugin-defaults)
 - `preload?`: load every flag when the plugin is created (default: `true`)
 - `bootstrap?`: what the server evaluated, for the first render in the browser. See [Server-Side Rendering](#server-side-rendering)
 - `bootstrapElementId?`: id of the `<script>` tag to read the server's payload from
@@ -165,13 +165,13 @@ const { value: ui } = useFlag('ui-config', { theme: 'light', pageSize: 20 });
 const { value: steps } = useFlag<string[]>('onboarding-steps', []);
 ```
 
-### `useBooleanFlag(key, defaultValue = false)`
+### `useBooleanFlag(key, defaultValue?)`
 
-`useFlag(key, false)`, for the common case.
+`useFlag(key, false)`, for the common case. Without a `defaultValue`, the default is the [plugin's `defaults`](#plugin-defaults) entry for the key, or `false` if there is none.
 
-### `useVariant(key, defaultVariant = 'control')`
+### `useVariant(key, defaultVariant?)`
 
-Convenience composable for A/B variants. Returns `variant` in place of `value`.
+Convenience composable for A/B variants. Returns `variant` in place of `value`. Without a `defaultVariant`, the default is the [plugin's `defaults`](#plugin-defaults) entry for the key, or `'control'` if there is none.
 
 ```ts
 const { variant } = useVariant('checkout-flow', 'control');
@@ -198,7 +198,40 @@ Declarative conditional rendering. The default slot renders while the flag is on
 </FlagGate>
 ```
 
-Props: `flagKey`, `defaultValue` (default `false`), and `invert`.
+Props: `flagKey`, `defaultValue`, and `invert`. Without a `defaultValue`, the default is the [plugin's `defaults`](#plugin-defaults) entry for the key, or `false` if there is none.
+
+### Plugin Defaults
+
+A default covers a flag that doesn't exist, or can't be loaded. You can name one on each read, or collect them on the plugin:
+
+```ts
+import { DefaultsCollection } from '@zenmanage/sdk';
+
+app.use(
+  createZenmanagePlugin({
+    environmentToken: 'cli_your_client_key_here',
+    defaults: DefaultsCollection.fromObject({
+      'checkout-flow': 'one-page',
+      'beta-chat': true,
+    }),
+  })
+);
+```
+
+A default named on the read wins over the collection, as it does in `@zenmanage/sdk`:
+
+| Read                                                   | Default for a missing flag               |
+| ------------------------------------------------------ | ---------------------------------------- |
+| `useFlag(key, defaultValue)`, `useConfig`              | `defaultValue`, always                   |
+| `useVariant(key)`                                      | the collection's entry, else `'control'` |
+| `useVariant(key, 'a')`                                 | `'a'`                                    |
+| `useBooleanFlag(key)`, `FlagGate` (no default)         | the collection's entry, else `false`     |
+| `useBooleanFlag(key, true)`, `FlagGate` with a default | the default you gave                     |
+| `useZenmanage().manager.single(key)`                   | the collection's entry, else it throws   |
+
+The same value shows while the flag loads. An entry is read like a flag of its own type: for `useVariant`, an entry that isn't a string reads as `""`, and only a boolean `true` entry turns `useBooleanFlag` or `FlagGate` on (or off, with `invert`).
+
+Values from a server [bootstrap payload](#server-side-rendering) join the collection, and your `defaults` win where both name a key.
 
 ## Usage Patterns
 
@@ -230,7 +263,7 @@ const { variant, isLoading } = useVariant('checkout-flow', 'control');
 
 ### When The API Is Unreachable
 
-`@zenmanage/sdk` falls back to your defaults. Composables resolve to the default you passed (or the one in `defaults`) with no error, so a flag outage doesn't take your UI down.
+`@zenmanage/sdk` falls back to your defaults. Composables and `FlagGate` resolve to their default with no error, so a flag outage doesn't take your UI down. That's the default named on the read, or, for `useVariant`, `useBooleanFlag` and `FlagGate` without one, the entry in the plugin's [`defaults`](#plugin-defaults).
 
 `refresh()` is the exception. It throws, sets `error` on the runtime and every composable, and calls `onError`, so you can show a retry:
 

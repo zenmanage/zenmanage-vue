@@ -10,6 +10,7 @@ import {
   watch,
   type MaybeRefOrGetter,
 } from 'vue';
+import type { DefaultsCollection } from '@zenmanage/sdk';
 import { useInjectedZenmanageRuntime } from './context';
 import { internalsOf } from './internal';
 import { readFlag } from './read';
@@ -43,13 +44,29 @@ export function useZenmanage(): ZenmanageRuntime {
   return useInjectedZenmanageRuntime();
 }
 
-export function useFlag<T extends FlagValue>(
+/**
+ * What a read falls back to. With `fromCollection` the value is a plugin `defaults` entry and
+ * isn't sent to the SDK, which answers a missing flag from the same entry on its own.
+ */
+interface Fallback<T extends FlagValue> {
+  value: T;
+  fromCollection: boolean;
+}
+
+/**
+ * `resolveFallback` decides how the flag is read and what shows until it lands. It runs inside
+ * a computed, so it follows the key and the plugin's `defaults`. With `fromCollection` the
+ * returned `flag` and usage reports carry the entry as it is.
+ */
+function useEvaluation<T extends FlagValue>(
   key: MaybeRefOrGetter<string>,
-  defaultValue: T
+  resolveFallback: (key: string, defaults: DefaultsCollection | undefined) => Fallback<T>
 ): UseFlagResult<WidenFlagValue<T>> {
   const runtime = useZenmanage();
   const { evaluated, live, seedManager } = internalsOf(runtime);
   const currentKey = computed(() => toValue(key));
+  const fallback = computed(() => resolveFallback(currentKey.value, runtime.defaults));
+  const defaultValue = computed(() => fallback.value.value);
   const resolution = shallowRef<Resolution<WidenFlagValue<T>> | null>(null);
   let evaluation = 0;
   let isDisposed = false;
@@ -66,12 +83,13 @@ export function useFlag<T extends FlagValue>(
     const current = evaluation;
     const evaluatedKey = currentKey.value;
     const manager = runtime.manager;
+    const { value: fallbackValue, fromCollection } = fallback.value;
 
     try {
-      const flag = await manager.single(evaluatedKey, defaultValue);
+      const flag = await manager.single(evaluatedKey, fromCollection ? undefined : fallbackValue);
 
       if (current === evaluation && !isDisposed) {
-        const value = readFlag(flag, defaultValue);
+        const value = readFlag(flag, fallbackValue);
         evaluated.set(evaluatedKey, value);
         resolution.value = { key: evaluatedKey, manager, flag, value, error: null };
       }
@@ -81,7 +99,7 @@ export function useFlag<T extends FlagValue>(
           key: evaluatedKey,
           manager,
           flag: null,
-          value: defaultValue as WidenFlagValue<T>,
+          value: fallbackValue as WidenFlagValue<T>,
           error: toError(error),
         };
       }
@@ -109,7 +127,7 @@ export function useFlag<T extends FlagValue>(
 
     if (
       candidate === undefined ||
-      !sameKind(candidate, defaultValue) ||
+      !sameKind(candidate, defaultValue.value) ||
       runtime.manager !== seedManager
     ) {
       return undefined;
@@ -124,7 +142,7 @@ export function useFlag<T extends FlagValue>(
       return seed.value as WidenFlagValue<T>;
     }
 
-    return settled.value ? settled.value.value : (defaultValue as WidenFlagValue<T>);
+    return settled.value ? settled.value.value : (defaultValue.value as WidenFlagValue<T>);
   });
 
   const isLoading = computed(
@@ -133,9 +151,19 @@ export function useFlag<T extends FlagValue>(
   const error = computed(() => runtime.error.value ?? settled.value?.error ?? null);
   const flag = computed(() => settled.value?.flag ?? null);
 
-  watch([currentKey, () => runtime.manager, runtime.revision, runtime.isLoading], () => {
-    void evaluate();
-  });
+  watch(
+    [
+      currentKey,
+      () => runtime.manager,
+      runtime.revision,
+      runtime.isLoading,
+      defaultValue,
+      () => fallback.value.fromCollection,
+    ],
+    () => {
+      void evaluate();
+    }
+  );
 
   if (getCurrentInstance()) {
     // The server awaits this before it renders, so the HTML carries the real value.
@@ -163,18 +191,65 @@ export function useFlag<T extends FlagValue>(
   };
 }
 
+export function useFlag<T extends FlagValue>(
+  key: MaybeRefOrGetter<string>,
+  defaultValue: T
+): UseFlagResult<WidenFlagValue<T>> {
+  const fallback: Fallback<T> = { value: defaultValue, fromCollection: false };
+
+  return useEvaluation(key, () => fallback);
+}
+
+/**
+ * A read whose caller may name no default. A named one wins, as an inline default does in
+ * `@zenmanage/sdk`. Otherwise the plugin's `defaults` entry applies, then `builtIn`.
+ */
+function useOptionalDefault<T extends boolean | string>(
+  key: MaybeRefOrGetter<string>,
+  defaultValue: MaybeRefOrGetter<T | undefined>,
+  builtIn: T,
+  readEntry: (entry: FlagValue) => T
+): UseFlagResult<WidenFlagValue<T>> {
+  return useEvaluation<T>(key, (currentKey, defaults) => {
+    const named = toValue(defaultValue);
+
+    if (named !== undefined) {
+      return { value: named, fromCollection: false };
+    }
+
+    const entry = defaults?.get(currentKey);
+
+    return entry === undefined
+      ? { value: builtIn, fromCollection: false }
+      : { value: readEntry(entry), fromCollection: true };
+  });
+}
+
+/**
+ * The read behind `useBooleanFlag` and `FlagGate`. Only a boolean `true` entry turns it on.
+ * `defaultValue` may be a getter, so a gate follows its prop.
+ */
+export function useGateFlag(
+  key: MaybeRefOrGetter<string>,
+  defaultValue?: MaybeRefOrGetter<boolean | undefined>
+): UseFlagResult<boolean> {
+  return useOptionalDefault<boolean>(key, defaultValue, false, (entry) => entry === true);
+}
+
 export function useBooleanFlag(
   key: MaybeRefOrGetter<string>,
-  defaultValue = false
+  defaultValue?: boolean
 ): UseFlagResult<boolean> {
-  return useFlag<boolean>(key, defaultValue);
+  return useGateFlag(key, defaultValue);
 }
 
 export function useVariant(
   key: MaybeRefOrGetter<string>,
-  defaultVariant = 'control'
+  defaultVariant?: string
 ): UseVariantResult {
-  const result = useFlag<string>(key, defaultVariant);
+  const result = useOptionalDefault<string>(key, defaultVariant, 'control', (entry) =>
+    typeof entry === 'string' ? entry : ''
+  );
 
   return {
     key: result.key,

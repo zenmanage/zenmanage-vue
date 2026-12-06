@@ -1,18 +1,21 @@
 import { createApp, defineComponent, h } from 'vue';
 import { DefaultsCollection } from '@zenmanage/sdk';
-import { createZenmanagePlugin, useBooleanFlag, useConfig } from '@zenmanage/vue';
+import { createZenmanagePlugin, useConfig, useVariant } from '@zenmanage/vue';
 
+// Used by reads that name no default of their own.
 const defaults = DefaultsCollection.fromObject({
-  'new-ui': true,
-  'api-version': 'v2',
+  'checkout-flow': 'one-page',
 });
 
 const App = defineComponent({
   setup() {
-    const newUi = useBooleanFlag('new-ui', false);
+    // No default here, so a missing flag gives the collection's 'one-page'.
+    const checkout = useVariant('checkout-flow');
+    // `useConfig` always takes its own default, which wins over the collection.
     const apiVersion = useConfig('api-version', 'v1');
 
-    return () => h('div', `new-ui=${newUi.value.value} api-version=${apiVersion.value.value}`);
+    return () =>
+      h('div', `checkout-flow=${checkout.variant.value} api-version=${apiVersion.value.value}`);
   },
 });
 
