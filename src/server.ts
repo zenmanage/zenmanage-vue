@@ -17,9 +17,10 @@ export { clearServerClients, createServerClient } from './client';
 export function createServerRuntime(options: ServerFlagsInput): VueFlagsRuntime {
   const client = createServerClient(options);
 
-  // A manager loads its rules once and keeps them until its cache TTL passes. Handing out the
-  // client's own manager would share that state between requests, so every call gets a copy
-  // that reads the shared cache instead.
+  // Every call gets its own copy of the client's manager, so one request's context and defaults
+  // never reach another's. With `@zenmanage/sdk` 5.1.0 or later the copy shares the client's
+  // rules and their expiry, so the rules are parsed once per cache lifetime. Earlier versions
+  // make each copy read the shared cache and parse the rules itself, on every call.
   let manager = client.flags().withDefaults(options.defaults ?? new DefaultsCollection());
 
   if (options.context) {
