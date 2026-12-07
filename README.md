@@ -280,7 +280,7 @@ if (error.value) {
 On the server, composables load their flags while Vue renders (`onServerPrefetch`), so the HTML carries the real values. Three things to know:
 
 - The server needs a `srv_` key, read from a server-only environment variable. The browser needs a `cli_` key.
-- On the server the plugin shares one client between requests, so the rules are fetched once, not once per request. Server clients cache rules for 60 seconds unless you set `cacheTtl`.
+- On the server the plugin shares one client between requests, so the rules are fetched once, not once per request. With `@zenmanage/sdk` 5.1.0 or later they are also parsed once per cache lifetime; with earlier versions every request parses them again. Server clients cache rules for 60 seconds unless you set `cacheTtl`.
 - The browser has to start from the same values, or hydration mismatches. After rendering, ask the runtime for the flags the page read and give them to the browser's plugin.
 
 ```ts
