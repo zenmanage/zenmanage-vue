@@ -174,7 +174,7 @@ describe('useFlag against the real @zenmanage/sdk', () => {
 });
 
 describe('failures', () => {
-  it('serves defaults without an error when the API is unreachable, and surfaces refresh() failures', async () => {
+  it('serves defaults and reports the failed load once when the API is unreachable, and surfaces refresh() failures', async () => {
     installFakeApi([flag('promo', false)]).goOffline();
     const onError = vi.fn();
 
@@ -182,14 +182,14 @@ describe('failures', () => {
     await settled(result);
 
     expect(result.value.value).toBe(true);
-    expect(result.error.value).toBeNull();
-    expect(onError).not.toHaveBeenCalled();
+    expect(result.error.value?.message).toContain('fetch failed');
+    expect(onError).toHaveBeenCalledTimes(1);
 
     await expect(result.refresh()).rejects.toThrow('fetch failed');
 
     expect(result.error.value?.message).toContain('fetch failed');
     expect(plugin.runtime.error.value?.message).toContain('fetch failed');
-    expect(onError).toHaveBeenCalledTimes(1);
+    expect(onError).toHaveBeenCalledTimes(2);
   });
 
   it('keeps the previous value on screen when a refresh fails', async () => {

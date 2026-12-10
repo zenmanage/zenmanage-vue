@@ -30,6 +30,17 @@ function toError(error: unknown): Error {
   return error instanceof Error ? error : new Error(String(error));
 }
 
+/**
+ * Why the manager's last rules load failed. `all()` and `single()` serve defaults instead of throwing
+ * when the rules can't be loaded, so this is the only way to see it. `getLoadError()` came with
+ * `@zenmanage/sdk` 5.2.0; an earlier version has nothing to read, so it reports no error.
+ */
+function readLoadError(manager: FlagManager): Error | null {
+  const read = (manager as { getLoadError?: () => Error | null }).getLoadError;
+
+  return typeof read === 'function' ? (read.call(manager) ?? null) : null;
+}
+
 function isReactive(source: MaybeRefOrGetter<unknown>): boolean {
   return isRef(source) || typeof source === 'function';
 }
@@ -89,10 +100,21 @@ export function createRuntime(options: ZenmanagePluginOptions): ZenmanageRuntime
   const live = shallowRef<ReadonlySet<string> | null>(null);
   const evaluated = new Map<string, FlagValue>();
   let sequence = 0;
+  // The SDK keeps returning the same error object until a later attempt replaces it, so the same
+  // object seen again (a re-prime during the pause after a failure) is not a new failure.
+  let lastReported: Error | null = null;
   let initialLoad: Promise<void> = Promise.resolve();
 
+  function report(failure: Error): void {
+    if (failure !== lastReported) {
+      lastReported = failure;
+      options.onError?.(failure);
+    }
+  }
+
   // Resolves whatever happens: the SDK serves defaults instead of throwing when it can't load
-  // rules, and a load that does throw is reported through `error` and `onError`.
+  // rules, and a load that fails, whether it throws or the SDK reports it afterwards, is reported
+  // through `error` and `onError`.
   function load(): Promise<void> {
     sequence += 1;
     const current = sequence;
@@ -118,6 +140,18 @@ export function createRuntime(options: ZenmanagePluginOptions): ZenmanageRuntime
 
         live.value = new Set(flags.map((flag) => flag.getKey()));
         isLoading.value = false;
+
+        // The SDK served what it had (defaults, or older rules) because the load failed
+        const loadError = readLoadError(target);
+
+        if (loadError) {
+          error.value = loadError;
+          isReady.value = false;
+          report(loadError);
+          return;
+        }
+
+        lastReported = null;
         isReady.value = true;
       },
       (loadError: unknown) => {
@@ -130,7 +164,7 @@ export function createRuntime(options: ZenmanagePluginOptions): ZenmanageRuntime
         error.value = resolved;
         isLoading.value = false;
         isReady.value = false;
-        options.onError?.(resolved);
+        report(resolved);
       }
     );
   }
@@ -176,13 +210,14 @@ export function createRuntime(options: ZenmanagePluginOptions): ZenmanageRuntime
       live.value = new Set(flags.map((flag) => flag.getKey()));
       isReady.value = true;
       error.value = null;
+      lastReported = null;
       revision.value += 1;
     } catch (refreshError) {
       const resolved = toError(refreshError);
 
       if (target === manager.value) {
         error.value = resolved;
-        options.onError?.(resolved);
+        report(resolved);
       }
 
       throw resolved;

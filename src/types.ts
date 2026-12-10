@@ -85,7 +85,10 @@ export interface ZenmanageRuntime {
   readonly defaults: DefaultsCollection | undefined;
   /** The payload the browser started from, when there was one. */
   readonly bootstrap: BootstrapPayload | null;
-  /** `true` once the initial preload has succeeded (or immediately when `preload` is off). */
+  /**
+   * `true` once the initial preload has succeeded (or immediately when `preload` is off). It stays
+   * `false` after a failed load, which also sets `error`; flags still serve their defaults.
+   */
   isReady: Readonly<Ref<boolean>>;
   /** `true` only while the initial preload is in flight; background refreshes don't set it. */
   isLoading: Readonly<Ref<boolean>>;

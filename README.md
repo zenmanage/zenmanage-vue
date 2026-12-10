@@ -106,7 +106,7 @@ Options:
 - `preload?`: load every flag when the plugin is created (default: `true`)
 - `bootstrap?`: what the server evaluated, for the first render in the browser. See [Server-Side Rendering](#server-side-rendering)
 - `bootstrapElementId?`: id of the `<script>` tag to read the server's payload from
-- `onError?`: preload/refresh error callback
+- `onError?`: called once for each failed preload or refresh (a failed preload needs `@zenmanage/sdk` 5.2.0 or later)
 
 Pass either `client` or `environmentToken`. Without one, `createZenmanagePlugin` throws.
 
@@ -263,9 +263,11 @@ const { variant, isLoading } = useVariant('checkout-flow', 'control');
 
 ### When The API Is Unreachable
 
-`@zenmanage/sdk` falls back to your defaults. Composables and `FlagGate` resolve to their default with no error, so a flag outage doesn't take your UI down. That's the default named on the read, or, for `useVariant`, `useBooleanFlag` and `FlagGate` without one, the entry in the plugin's [`defaults`](#plugin-defaults).
+`@zenmanage/sdk` falls back to your defaults. Composables and `FlagGate` resolve to their default and nothing throws while rendering, so a flag outage doesn't take your UI down. That's the default named on the read, or, for `useVariant`, `useBooleanFlag` and `FlagGate` without one, the entry in the plugin's [`defaults`](#plugin-defaults).
 
-`refresh()` is the exception. It throws, sets `error` on the runtime and every composable, and calls `onError`, so you can show a retry:
+The failed load is reported: `error` is set on the runtime and every composable, loading ends, `onError` is called once for that failure, and `runtime.isReady` stays `false`. `error` clears when a later load succeeds. This needs `@zenmanage/sdk` 5.2.0 or later. With an earlier version a failed load isn't reported.
+
+`refresh()` also throws, so you can show a retry:
 
 ```ts
 const { refresh, error } = useZenmanage();
