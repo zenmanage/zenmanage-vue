@@ -106,7 +106,7 @@ Options:
 - `preload?`: load every flag when the plugin is created (default: `true`)
 - `bootstrap?`: what the server evaluated, for the first render in the browser. See [Server-Side Rendering](#server-side-rendering)
 - `bootstrapElementId?`: id of the `<script>` tag to read the server's payload from
-- `onError?`: preload/refresh error callback
+- `onError?`: called once for each failed preload or refresh (a failed preload needs `@zenmanage/sdk` 5.2.0 or later)
 
 Pass either `client` or `environmentToken`. Without one, `createZenmanagePlugin` throws.
 
@@ -263,9 +263,11 @@ const { variant, isLoading } = useVariant('checkout-flow', 'control');
 
 ### When The API Is Unreachable
 
-`@zenmanage/sdk` falls back to your defaults. Composables and `FlagGate` resolve to their default with no error, so a flag outage doesn't take your UI down. That's the default named on the read, or, for `useVariant`, `useBooleanFlag` and `FlagGate` without one, the entry in the plugin's [`defaults`](#plugin-defaults).
+`@zenmanage/sdk` falls back to your defaults. Composables and `FlagGate` resolve to their default and nothing throws while rendering, so a flag outage doesn't take your UI down. That's the default named on the read, or, for `useVariant`, `useBooleanFlag` and `FlagGate` without one, the entry in the plugin's [`defaults`](#plugin-defaults).
 
-`refresh()` is the exception. It throws, sets `error` on the runtime and every composable, and calls `onError`, so you can show a retry:
+The failed load is reported: `error` is set on the runtime and every composable, loading ends, `onError` is called once for that failure, and `runtime.isReady` stays `false`. The same holds when a read is what loads the rules: with `preload: false`, or once `cacheTtl` has passed. A failed load there sets `error` and calls `onError` once, and `isReady` isn't changed: only a failed preload makes it `false`, because composables already show their defaults, or the old rules the SDK keeps serving. `error` clears when a later load succeeds, and a runtime whose preload failed is ready again. A failed `refresh()` also sets `error`, calls `onError` and rethrows, and leaves `isReady` as it was. This needs `@zenmanage/sdk` 5.2.0 or later. With an earlier version a failed load isn't reported.
+
+`refresh()` also throws, so you can show a retry:
 
 ```ts
 const { refresh, error } = useZenmanage();

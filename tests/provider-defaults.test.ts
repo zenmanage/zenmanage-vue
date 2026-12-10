@@ -51,7 +51,8 @@ describe('plugin defaults with useVariant', () => {
     await settled(result);
 
     expect(result.variant.value).toBe('one-page');
-    expect(result.error.value).toBeNull();
+    // The entry is served, and the failed load is reported
+    expect(result.error.value?.message).toContain('fetch failed');
   });
 
   it('gives the flag once it exists, not the entry', async () => {

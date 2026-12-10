@@ -78,6 +78,17 @@ describe('server helpers', () => {
     expect(result.asBool()).toBe(false);
   });
 
+  it('after a failed load, preloads without throwing and bootstraps no flags', async () => {
+    installFakeApi([flag('a', true)]).goOffline();
+
+    const manager = await preloadServerFlags(base);
+    const payload = await getBootstrapPayload(base);
+
+    expect((await manager.single('a', false)).asBool()).toBe(false);
+    expect(payload.flags).toEqual({});
+    expect(await getServerFlags(base)).toEqual([]);
+  });
+
   it('loads every flag and supports preloading', async () => {
     installFakeApi([flag('a', true), flag('b', 'x')]);
 

@@ -30,6 +30,18 @@ function toError(error: unknown): Error {
   return error instanceof Error ? error : new Error(String(error));
 }
 
+/**
+ * Why the manager's last rules load failed, or `null` if it didn't. `all()` and `single()` serve
+ * defaults instead of throwing when the rules can't be loaded, so this is the only way to see it.
+ * `getLoadError()` came with `@zenmanage/sdk` 5.2.0: with an earlier version there is nothing to
+ * read, and this returns `undefined` ("the SDK can't say") rather than `null` ("it didn't fail").
+ */
+function loadErrorOf(manager: FlagManager): Error | null | undefined {
+  const read = (manager as { getLoadError?: () => Error | null }).getLoadError;
+
+  return typeof read === 'function' ? (read.call(manager) ?? null) : undefined;
+}
+
 function isReactive(source: MaybeRefOrGetter<unknown>): boolean {
   return isRef(source) || typeof source === 'function';
 }
@@ -89,10 +101,48 @@ export function createRuntime(options: ZenmanagePluginOptions): ZenmanageRuntime
   const live = shallowRef<ReadonlySet<string> | null>(null);
   const evaluated = new Map<string, FlagValue>();
   let sequence = 0;
+  // The SDK keeps returning the same error object until a later attempt replaces it, so the same
+  // object seen again (a re-prime during the pause after a failure) is not a new failure.
+  let lastReported: Error | null = null;
   let initialLoad: Promise<void> = Promise.resolve();
 
+  function report(failure: Error): void {
+    if (failure !== lastReported) {
+      lastReported = failure;
+      options.onError?.(failure);
+    }
+  }
+
+  /**
+   * Reads the SDK's load error after a read that may have loaded the rules: a composable's first
+   * read when `preload` is off, or a reload once `cacheTtl` has passed. `error` and `onError`
+   * then follow the SDK, once per failure, and `error` clears once a load succeeds. A failure here
+   * leaves `isReady` alone, because only a failed preload makes it `false`: composables already
+   * show their defaults, or the old rules the SDK keeps serving. A load that works makes a
+   * runtime whose preload failed ready again.
+   */
+  function checkLoad(target: FlagManager): void {
+    const loadError = loadErrorOf(target);
+
+    // Another context's load, or an SDK that can't say: nothing to learn from it
+    if (target !== manager.value || loadError === undefined) {
+      return;
+    }
+
+    if (loadError) {
+      error.value = loadError;
+      report(loadError);
+    } else if (error.value !== null && !isLoading.value) {
+      // A load that works: the failure is over, and a provider whose preload failed is ready again
+      error.value = null;
+      lastReported = null;
+      isReady.value = true;
+    }
+  }
+
   // Resolves whatever happens: the SDK serves defaults instead of throwing when it can't load
-  // rules, and a load that does throw is reported through `error` and `onError`.
+  // rules, and a load that fails, whether it throws or the SDK reports it afterwards, is reported
+  // through `error` and `onError`.
   function load(): Promise<void> {
     sequence += 1;
     const current = sequence;
@@ -118,6 +168,18 @@ export function createRuntime(options: ZenmanagePluginOptions): ZenmanageRuntime
 
         live.value = new Set(flags.map((flag) => flag.getKey()));
         isLoading.value = false;
+
+        // The SDK served what it had (defaults, or older rules) because the load failed
+        const loadError = loadErrorOf(target);
+
+        if (loadError) {
+          error.value = loadError;
+          isReady.value = false;
+          report(loadError);
+          return;
+        }
+
+        lastReported = null;
         isReady.value = true;
       },
       (loadError: unknown) => {
@@ -130,7 +192,7 @@ export function createRuntime(options: ZenmanagePluginOptions): ZenmanageRuntime
         error.value = resolved;
         isLoading.value = false;
         isReady.value = false;
-        options.onError?.(resolved);
+        report(resolved);
       }
     );
   }
@@ -176,13 +238,20 @@ export function createRuntime(options: ZenmanagePluginOptions): ZenmanageRuntime
       live.value = new Set(flags.map((flag) => flag.getKey()));
       isReady.value = true;
       error.value = null;
+      lastReported = null;
       revision.value += 1;
     } catch (refreshError) {
-      const resolved = toError(refreshError);
+      // A rejection that isn't an Error is wrapped by the SDK too, and it is that object it will
+      // keep returning from `getLoadError()`: using it keeps this one failure from being reported
+      // a second time by the next read.
+      const resolved =
+        refreshError instanceof Error
+          ? refreshError
+          : (loadErrorOf(target) ?? toError(refreshError));
 
       if (target === manager.value) {
         error.value = resolved;
-        options.onError?.(resolved);
+        report(resolved);
       }
 
       throw resolved;
@@ -252,6 +321,7 @@ export function createRuntime(options: ZenmanagePluginOptions): ZenmanageRuntime
     live,
     configuredDefaults: () => toValue(options.defaults),
     seedManager: manager.value,
+    checkLoad,
   });
 
   return runtime;
