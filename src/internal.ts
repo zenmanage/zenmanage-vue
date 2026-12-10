@@ -26,6 +26,12 @@ export interface RuntimeInternals {
    * the runtime has another one, and the server's values no longer apply to it.
    */
   seedManager: FlagManager;
+  /**
+   * Call after a read that may have loaded the rules (`manager.single()`), with the manager that
+   * made it. Reports a failed load through `error` and `onError`, and clears `error` once a load
+   * has succeeded.
+   */
+  checkLoad: (manager: FlagManager) => void;
 }
 
 const internals = new WeakMap<ZenmanageRuntime, RuntimeInternals>();

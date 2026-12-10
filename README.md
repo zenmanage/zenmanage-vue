@@ -265,7 +265,7 @@ const { variant, isLoading } = useVariant('checkout-flow', 'control');
 
 `@zenmanage/sdk` falls back to your defaults. Composables and `FlagGate` resolve to their default and nothing throws while rendering, so a flag outage doesn't take your UI down. That's the default named on the read, or, for `useVariant`, `useBooleanFlag` and `FlagGate` without one, the entry in the plugin's [`defaults`](#plugin-defaults).
 
-The failed load is reported: `error` is set on the runtime and every composable, loading ends, `onError` is called once for that failure, and `runtime.isReady` stays `false`. `error` clears when a later load succeeds. This needs `@zenmanage/sdk` 5.2.0 or later. With an earlier version a failed load isn't reported.
+The failed load is reported: `error` is set on the runtime and every composable, loading ends, `onError` is called once for that failure, and `runtime.isReady` stays `false`. The same holds when a read is what loads the rules: with `preload: false`, or once `cacheTtl` has passed. A failed load there sets `error` and calls `onError` once, and `isReady` isn't changed. `error` clears when a later load succeeds. This needs `@zenmanage/sdk` 5.2.0 or later. With an earlier version a failed load isn't reported.
 
 `refresh()` also throws, so you can show a retry:
 

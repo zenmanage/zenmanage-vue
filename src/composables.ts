@@ -63,7 +63,7 @@ function useEvaluation<T extends FlagValue>(
   resolveFallback: (key: string, configured: DefaultsCollection | undefined) => Fallback<T>
 ): UseFlagResult<WidenFlagValue<T>> {
   const runtime = useZenmanage();
-  const { evaluated, live, configuredDefaults, seedManager } = internalsOf(runtime);
+  const { evaluated, live, configuredDefaults, seedManager, checkLoad } = internalsOf(runtime);
   const currentKey = computed(() => toValue(key));
   const fallback = computed(() => resolveFallback(currentKey.value, configuredDefaults()));
   const defaultValue = computed(() => fallback.value.value);
@@ -88,12 +88,17 @@ function useEvaluation<T extends FlagValue>(
     try {
       const flag = await manager.single(evaluatedKey, fromCollection ? undefined : fallbackValue);
 
+      // The read may have loaded the rules (`preload: false`, or `cacheTtl` has passed)
+      checkLoad(manager);
+
       if (current === evaluation && !isDisposed) {
         const value = readFlag(flag, fallbackValue);
         evaluated.set(evaluatedKey, value);
         resolution.value = { key: evaluatedKey, manager, flag, value, error: null };
       }
     } catch (error) {
+      checkLoad(manager);
+
       if (current === evaluation && !isDisposed) {
         resolution.value = {
           key: evaluatedKey,
