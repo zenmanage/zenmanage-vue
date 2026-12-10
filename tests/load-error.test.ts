@@ -340,3 +340,85 @@ describe('with an SDK that has no getLoadError()', () => {
     expect(plugin.runtime.error.value?.message).toContain('fetch failed');
   });
 });
+
+describe('how a failure and a recovery leave isReady', () => {
+  const clock = useClock();
+
+  it('leaves isReady alone when a lazy load fails', async () => {
+    const api = installFakeApi([flag('promo', true)]);
+    const key = ref('promo');
+    const { result, plugin } = mountComposable(() => useFlag(key, false), {
+      onError: vi.fn(),
+      cacheTtl: CACHE_TTL,
+    });
+    await settled(result);
+    expect(plugin.runtime.isReady.value).toBe(true);
+
+    api.goOffline();
+    clock.advance(PAST_TTL_MS);
+    key.value = 'other';
+    await vi.waitFor(() => expect(plugin.runtime.error.value).not.toBeNull());
+
+    expect(plugin.runtime.isReady.value).toBe(true);
+  });
+
+  it('makes the runtime ready again when a composable read loads the rules after a failed preload', async () => {
+    installFakeApi([flag('promo', true)]).goOffline();
+    const key = ref('promo');
+    const { result, plugin } = mountComposable(() => useFlag(key, false), {
+      onError: vi.fn(),
+      cacheTtl: CACHE_TTL,
+    });
+    await settled(result);
+    expect(plugin.runtime.isReady.value).toBe(false);
+
+    installFakeApi([flag('promo', true)]);
+    clock.advance(PAST_PAUSE_MS);
+    key.value = 'again';
+    await vi.waitFor(() => expect(plugin.runtime.error.value).toBeNull());
+
+    expect(plugin.runtime.isReady.value).toBe(true);
+    expect(result.error.value).toBeNull();
+  });
+
+  it('leaves isReady alone when an explicit refresh fails', async () => {
+    const api = installFakeApi([flag('promo', true)]);
+    const { result, plugin } = mountComposable(() => useFlag('promo', false), {
+      onError: vi.fn(),
+    });
+    await settled(result);
+
+    api.goOffline();
+    await expect(result.refresh()).rejects.toThrow('fetch failed');
+
+    expect(plugin.runtime.isReady.value).toBe(true);
+  });
+});
+
+describe('a refresh that rejects with something that is not an Error', () => {
+  it('reports the SDK-wrapped error once, even when a read sees the failure afterwards', async () => {
+    installFakeApi([flag('promo', true)]);
+    const onError = vi.fn();
+    const key = ref('promo');
+    const { result, plugin } = mountComposable(() => useFlag(key, false), { onError });
+    await settled(result);
+
+    const wrapped = new Error('boom');
+    vi.spyOn(FlagManager.prototype, 'refreshRules').mockImplementation(async function (
+      this: FlagManager
+    ) {
+      // What the SDK does: keeps the wrapped error, throws the original value
+      (this as unknown as { rules: { loadError: Error } }).rules.loadError = wrapped;
+      throw 'boom';
+    });
+
+    await expect(result.refresh()).rejects.toBe(wrapped);
+    key.value = 'other';
+    await vi.waitFor(() => expect(result.key.value).toBe('other'));
+    await settled(result);
+
+    expect(plugin.runtime.error.value).toBe(wrapped);
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect(onError).toHaveBeenCalledWith(wrapped);
+  });
+});

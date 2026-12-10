@@ -116,8 +116,10 @@ export function createRuntime(options: ZenmanagePluginOptions): ZenmanageRuntime
   /**
    * Reads the SDK's load error after a read that may have loaded the rules: a composable's first
    * read when `preload` is off, or a reload once `cacheTtl` has passed. `error` and `onError`
-   * then follow the SDK, once per failure, and `error` clears once a load succeeds. It leaves
-   * `isReady` alone: that is about the initial preload.
+   * then follow the SDK, once per failure, and `error` clears once a load succeeds. A failure here
+   * leaves `isReady` alone, because only a failed preload makes it `false`: composables already
+   * show their defaults, or the old rules the SDK keeps serving. A load that works makes a
+   * runtime whose preload failed ready again.
    */
   function checkLoad(target: FlagManager): void {
     const loadError = loadErrorOf(target);
@@ -130,9 +132,11 @@ export function createRuntime(options: ZenmanagePluginOptions): ZenmanageRuntime
     if (loadError) {
       error.value = loadError;
       report(loadError);
-    } else if (error.value !== null) {
+    } else if (error.value !== null && !isLoading.value) {
+      // A load that works: the failure is over, and a provider whose preload failed is ready again
       error.value = null;
       lastReported = null;
+      isReady.value = true;
     }
   }
 
@@ -237,7 +241,13 @@ export function createRuntime(options: ZenmanagePluginOptions): ZenmanageRuntime
       lastReported = null;
       revision.value += 1;
     } catch (refreshError) {
-      const resolved = toError(refreshError);
+      // A rejection that isn't an Error is wrapped by the SDK too, and it is that object it will
+      // keep returning from `getLoadError()`: using it keeps this one failure from being reported
+      // a second time by the next read.
+      const resolved =
+        refreshError instanceof Error
+          ? refreshError
+          : (loadErrorOf(target) ?? toError(refreshError));
 
       if (target === manager.value) {
         error.value = resolved;
