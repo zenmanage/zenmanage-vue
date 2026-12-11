@@ -63,7 +63,8 @@ function useEvaluation<T extends FlagValue>(
   resolveFallback: (key: string, configured: DefaultsCollection | undefined) => Fallback<T>
 ): UseFlagResult<WidenFlagValue<T>> {
   const runtime = useZenmanage();
-  const { evaluated, live, configuredDefaults, seedManager, checkLoad } = internalsOf(runtime);
+  const { evaluated, live, reportsLoadFailure, configuredDefaults, seedManager, checkLoad } =
+    internalsOf(runtime);
   const currentKey = computed(() => toValue(key));
   const fallback = computed(() => resolveFallback(currentKey.value, configuredDefaults()));
   const defaultValue = computed(() => fallback.value.value);
@@ -125,7 +126,7 @@ function useEvaluation<T extends FlagValue>(
   // What the server evaluated for this key, while it's the best answer there is: the server's
   // value, until the browser's rules have loaded and its own evaluation replaces it. Without it
   // the browser would render the default first and swap, which doesn't match the server's
-  // HTML. If the rules never load (`live` is empty), the server's value stays. It applies only
+  // HTML. If the rules never load, or a load fails, the server's value stays. It applies only
   // to the manager it was evaluated for: after the context changes it's another user's answer.
   const seed = computed(() => {
     const candidate = runtime.bootstrap?.flags[currentKey.value];
@@ -138,7 +139,15 @@ function useEvaluation<T extends FlagValue>(
       return undefined;
     }
 
-    const rulesLoaded = live.value !== null && live.value.size > 0;
+    // The SDK answers with no flags, rather than an error, when it can't reach the API. From
+    // `@zenmanage/sdk` 5.2.0 it also keeps the reason (`error` is set), so an empty list with no
+    // error is a load that worked on an environment with no flags: the browser shows the caller's
+    // default. An earlier SDK can't say, so there an empty list keeps the server's value, as does
+    // a load that failed.
+    const loaded = live.value;
+    const rulesLoaded =
+      loaded !== null &&
+      (loaded.size > 0 || (reportsLoadFailure() && runtime.error.value === null));
     return rulesLoaded && settled.value !== null ? undefined : candidate;
   });
 

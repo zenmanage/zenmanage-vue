@@ -6,7 +6,7 @@ How `@zenmanage/vue` works with Vite SSR and Nuxt.
 
 1. On the server, the plugin evaluates flags while Vue renders. Each composable loads its flag in `onServerPrefetch`, so `renderToString` waits for it and the HTML carries the real value.
 2. After rendering, `runtime.getBootstrapPayload()` returns the flags the page read. You send them to the browser.
-3. In the browser, the plugin starts from those values. The first render matches the server HTML, so hydration doesn't mismatch or flash the default. Once the browser's rules load, its own evaluation replaces the server's value. If they never load (a blocked CDN, no network), the server's value stays.
+3. In the browser, the plugin starts from those values. The first render matches the server HTML, so hydration doesn't mismatch or flash the default. Once the browser's rules load, its own evaluation replaces the server's value. This includes rules that load with no flags in them: the default shows then. If they never load, or the load fails (a blocked CDN, no network), the server's value stays. Telling the two apart needs `@zenmanage/sdk` 5.2.0 or later. With an earlier version, rules with no flags also keep the server's value.
 
 Keys:
 

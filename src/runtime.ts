@@ -30,6 +30,11 @@ function toError(error: unknown): Error {
   return error instanceof Error ? error : new Error(String(error));
 }
 
+/** Whether the manager can report a failed load: `getLoadError()` came with `@zenmanage/sdk` 5.2.0. */
+function canReportLoadError(manager: FlagManager): boolean {
+  return typeof (manager as { getLoadError?: unknown }).getLoadError === 'function';
+}
+
 /**
  * Why the manager's last rules load failed, or `null` if it didn't. `all()` and `single()` serve
  * defaults instead of throwing when the rules can't be loaded, so this is the only way to see it.
@@ -37,9 +42,9 @@ function toError(error: unknown): Error {
  * read, and this returns `undefined` ("the SDK can't say") rather than `null` ("it didn't fail").
  */
 function loadErrorOf(manager: FlagManager): Error | null | undefined {
-  const read = (manager as { getLoadError?: () => Error | null }).getLoadError;
-
-  return typeof read === 'function' ? (read.call(manager) ?? null) : undefined;
+  return canReportLoadError(manager)
+    ? ((manager as { getLoadError: () => Error | null }).getLoadError() ?? null)
+    : undefined;
 }
 
 function isReactive(source: MaybeRefOrGetter<unknown>): boolean {
@@ -319,6 +324,7 @@ export function createRuntime(options: ZenmanagePluginOptions): ZenmanageRuntime
   registerInternals(runtime, {
     evaluated,
     live,
+    reportsLoadFailure: () => canReportLoadError(manager.value),
     configuredDefaults: () => toValue(options.defaults),
     seedManager: manager.value,
     checkLoad,
