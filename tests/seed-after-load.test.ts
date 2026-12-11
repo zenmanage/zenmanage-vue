@@ -69,6 +69,30 @@ describe('a server value when the browser’s rules load', () => {
     expect(plugin.runtime.error.value).toBeNull();
   });
 
+  it('gives way to the default for a mistyped server value when the load worked and holds no flags', async () => {
+    installFakeApi([]);
+    const { result } = mountComposable(
+      () => ({
+        mode: useFlag('mode', 'inline'),
+        limit: useFlag('limit', 3),
+        beta: useFlag('beta', true),
+      }),
+      options({ bootstrap: buildBootstrapPayload({ mode: 7, limit: 'many', beta: 'yes' }) })
+    );
+
+    // Until the rules load, the server's reading of each value
+    expect(result.mode.value.value).toBe('');
+    expect(result.limit.value.value).toBe(0);
+    expect(result.beta.value.value).toBe(false);
+
+    await vi.waitFor(() => {
+      expect(result.mode.value.value).toBe('inline');
+      expect(result.limit.value.value).toBe(3);
+      expect(result.beta.value.value).toBe(true);
+    });
+    expect(result.mode.isLoading.value).toBe(false);
+  });
+
   it('gives way to the default when the rules are loaded again by a refresh', async () => {
     const api = installFakeApi([flag('beta', false)]);
     const { result, plugin } = mountComposable(
