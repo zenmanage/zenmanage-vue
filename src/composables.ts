@@ -63,7 +63,7 @@ function useEvaluation<T extends FlagValue>(
   resolveFallback: (key: string, configured: DefaultsCollection | undefined) => Fallback<T>
 ): UseFlagResult<WidenFlagValue<T>> {
   const runtime = useZenmanage();
-  const { evaluated, live, reportsLoadFailure, configuredDefaults, seedManager, checkLoad } =
+  const { evaluated, live, loadVerified, configuredDefaults, seedManager, checkLoad } =
     internalsOf(runtime);
   const currentKey = computed(() => toValue(key));
   const fallback = computed(() => resolveFallback(currentKey.value, configuredDefaults()));
@@ -140,14 +140,12 @@ function useEvaluation<T extends FlagValue>(
     }
 
     // The SDK answers with no flags, rather than an error, when it can't reach the API. From
-    // `@zenmanage/sdk` 5.2.0 it also keeps the reason (`error` is set), so an empty list with no
-    // error is a load that worked on an environment with no flags: the browser shows the caller's
-    // default. An earlier SDK can't say, so there an empty list keeps the server's value, as does
-    // a load that failed.
+    // `@zenmanage/sdk` 5.2.0 it also keeps the reason, so an empty list from a load that worked
+    // is an environment with no flags: the browser shows the caller's default, and a later failed
+    // reload doesn't bring the server's value back. An earlier SDK can't say, so there an empty
+    // list keeps the server's value, as does a load that failed.
     const loaded = live.value;
-    const rulesLoaded =
-      loaded !== null &&
-      (loaded.size > 0 || (reportsLoadFailure() && runtime.error.value === null));
+    const rulesLoaded = loaded !== null && (loaded.size > 0 || loadVerified());
     return rulesLoaded && settled.value !== null ? undefined : candidate;
   });
 

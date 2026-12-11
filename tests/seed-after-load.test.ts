@@ -81,6 +81,44 @@ describe('a server value when the browser’s rules load', () => {
     expect(result.error.value).toBeNull();
   });
 
+  it('keeps showing the default when a refresh fails after the empty load', async () => {
+    const api = installFakeApi([]);
+    const { result, plugin } = mountComposable(() => useBooleanFlag('beta'), options());
+    expect(result.value.value).toBe(true);
+    await vi.waitFor(() => expect(result.value.value).toBe(false));
+
+    api.goOffline();
+    await plugin.runtime.refresh().catch(() => undefined);
+    await vi.waitFor(() => expect(plugin.runtime.error.value).toBeInstanceOf(Error));
+
+    expect(result.value.value).toBe(false);
+  });
+
+  it('keeps showing the default when a later reload reports a failure', async () => {
+    let failure: Error | null = null;
+    const manager = {
+      withDefaults: vi.fn(() => manager),
+      withContext: vi.fn(() => manager),
+      all: vi.fn(async () => [] as Flag[]),
+      single: vi.fn(async () => ({ isEnabled: () => false }) as unknown as Flag),
+      refreshRules: vi.fn(async () => {
+        failure = new Error('rules unavailable');
+        throw failure;
+      }),
+      getLoadError: vi.fn(() => failure),
+    } as unknown as FlagManager;
+    const { result, plugin } = mountComposable(
+      () => useBooleanFlag('beta'),
+      options({ client: { flags: () => manager } as never })
+    );
+    await vi.waitFor(() => expect(result.value.value).toBe(false));
+
+    await plugin.runtime.refresh().catch(() => undefined);
+
+    expect(plugin.runtime.error.value).toBe(failure);
+    expect(result.value.value).toBe(false);
+  });
+
   it('keeps the server value when the load failed', async () => {
     installFakeApi([flag('beta', false)]).goOffline();
     const { result } = mountComposable(() => useBooleanFlag('beta'), options());

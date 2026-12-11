@@ -15,11 +15,13 @@ export interface RuntimeInternals {
    */
   live: ShallowRef<ReadonlySet<string> | null>;
   /**
-   * Whether the current manager can say a load failed (`getLoadError()`, `@zenmanage/sdk` 5.2.0).
-   * Without it an empty `live` can't be told apart from a load that failed. Reads the manager on
-   * every call, so it follows a context change inside a computed.
+   * Whether the current manager's rules have loaded without a failure, as an SDK that reports
+   * failures (`getLoadError()`, `@zenmanage/sdk` 5.2.0) can say. Stays true after a later failed
+   * reload: the rules already in memory keep answering. Without it an empty `live` can't be told
+   * apart from a load that failed. Reads the manager on every call, so it follows a context
+   * change inside a computed.
    */
-  reportsLoadFailure: () => boolean;
+  loadVerified: () => boolean;
   /**
    * The `defaults` the app configured, without the entries taken from a bootstrap payload. Those
    * are the server's answers to its own reads, for the user it rendered for, so a read that names
