@@ -258,6 +258,87 @@ describe('the bootstrap payload', () => {
     expect(runtime.defaults?.get('a')).toBe(true);
   });
 
+  describe('its values as defaults', () => {
+    it('answer a read for the server user when the rules hold no such flag', async () => {
+      installFakeApi([flag('other', 1)]);
+
+      const { runtime } = installed({ environmentToken: CLIENT_KEY, bootstrap: payload });
+      await runtime.whenReady();
+
+      expect((await runtime.manager.single('a')).getValue()).toBe(true);
+    });
+
+    it('are dropped from the manager once the context changes to another user', async () => {
+      installFakeApi([flag('other', 1)]);
+      const context = ref<Context | undefined>(Context.single('user', 'u-1', 'Jane'));
+
+      const { runtime } = installed({ environmentToken: CLIENT_KEY, bootstrap: payload, context });
+      await runtime.whenReady();
+      expect(runtime.defaults?.get('a')).toBe(true);
+
+      context.value = Context.single('user', 'u-2');
+      await nextTick();
+      await runtime.whenReady();
+
+      expect(runtime.defaults?.get('a')).toBeUndefined();
+      expect((await runtime.manager.single('a', 'mine')).getValue()).toBe('mine');
+    });
+
+    it('are not served to another user when the new load fails', async () => {
+      const api = installFakeApi([flag('other', 1)]);
+      const context = ref<Context | undefined>(Context.single('user', 'u-1', 'Jane'));
+
+      const { runtime } = installed({
+        environmentToken: CLIENT_KEY,
+        bootstrap: payload,
+        context,
+        cacheTtl: 0,
+      });
+      await runtime.whenReady();
+
+      api.goOffline();
+      context.value = Context.single('user', 'u-2');
+      await nextTick();
+      await runtime.whenReady();
+
+      expect(runtime.defaults?.get('a')).toBeUndefined();
+      expect((await runtime.manager.single('a', false)).getValue()).toBe(false);
+    });
+
+    it('stay when the context changes to an equal one', async () => {
+      installFakeApi([flag('other', 1)]);
+      const context = ref<Context | undefined>(Context.single('user', 'u-1', 'Jane'));
+
+      const { runtime } = installed({ environmentToken: CLIENT_KEY, bootstrap: payload, context });
+      await runtime.whenReady();
+
+      context.value = Context.single('user', 'u-1', 'Jane');
+      await nextTick();
+
+      expect(runtime.defaults?.get('a')).toBe(true);
+    });
+
+    it('leave the configured defaults in place when the context changes', async () => {
+      installFakeApi([flag('other', 1)]);
+      const context = ref<Context | undefined>(Context.single('user', 'u-1', 'Jane'));
+
+      const { runtime } = installed({
+        environmentToken: CLIENT_KEY,
+        bootstrap: payload,
+        context,
+        defaults: DefaultsCollection.fromObject({ b: 'mine' }),
+      });
+      await runtime.whenReady();
+      expect(runtime.defaults?.get('a')).toBe(true);
+
+      context.value = Context.single('user', 'u-2');
+      await nextTick();
+
+      expect(runtime.defaults?.get('a')).toBeUndefined();
+      expect(runtime.defaults?.get('b')).toBe('mine');
+    });
+  });
+
   it('prefers an explicit context over the one in the payload', async () => {
     installFakeApi([]);
     const context = Context.single('user', 'someone-else');
