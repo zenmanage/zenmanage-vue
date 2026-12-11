@@ -30,6 +30,11 @@ function toError(error: unknown): Error {
   return error instanceof Error ? error : new Error(String(error));
 }
 
+/** Whether the manager can report a failed load: `getLoadError()` came with `@zenmanage/sdk` 5.2.0. */
+function canReportLoadError(manager: FlagManager): boolean {
+  return typeof (manager as { getLoadError?: unknown }).getLoadError === 'function';
+}
+
 /**
  * Why the manager's last rules load failed, or `null` if it didn't. `all()` and `single()` serve
  * defaults instead of throwing when the rules can't be loaded, so this is the only way to see it.
@@ -37,9 +42,9 @@ function toError(error: unknown): Error {
  * read, and this returns `undefined` ("the SDK can't say") rather than `null` ("it didn't fail").
  */
 function loadErrorOf(manager: FlagManager): Error | null | undefined {
-  const read = (manager as { getLoadError?: () => Error | null }).getLoadError;
-
-  return typeof read === 'function' ? (read.call(manager) ?? null) : undefined;
+  return canReportLoadError(manager)
+    ? ((manager as { getLoadError: () => Error | null }).getLoadError() ?? null)
+    : undefined;
 }
 
 function isReactive(source: MaybeRefOrGetter<unknown>): boolean {
@@ -73,8 +78,25 @@ export function createRuntime(options: ZenmanagePluginOptions): ZenmanageRuntime
     options.context === undefined
       ? contextFromBootstrapPayload(bootstrap)
       : toValue(options.context);
-  const currentDefaults = (): DefaultsCollection | undefined =>
-    mergeDefaults(toValue(options.defaults), bootstrapDefaults);
+  // The server's values are answers for the user it rendered for: the context the payload carries,
+  // or, when it carries none, the one this page started with. Once the context is anything else
+  // (someone else signed in) they would hand that user the previous user's targeted answers
+  // whenever the rules can't load or hold no such flag, so they are dropped, and they stay
+  // dropped if the context later goes back, because by then they are stale.
+  const seedContextSignature = describeContext(
+    contextFromBootstrapPayload(bootstrap) ?? currentContext()
+  );
+  let bootstrapLapsed = false;
+  const currentDefaults = (): DefaultsCollection | undefined => {
+    if (!bootstrapLapsed && describeContext(currentContext()) !== seedContextSignature) {
+      bootstrapLapsed = true;
+    }
+
+    return mergeDefaults(
+      toValue(options.defaults),
+      bootstrapLapsed ? undefined : bootstrapDefaults
+    );
+  };
 
   // The manager is copied even without a context or defaults, so this app's context and defaults
   // never reach the client's own manager, which other callers of the same client share. With
@@ -100,6 +122,12 @@ export function createRuntime(options: ZenmanagePluginOptions): ZenmanageRuntime
   /** Which flags the loaded rules contain, to tell "the live value" from "fell back to a default". */
   const live = shallowRef<ReadonlySet<string> | null>(null);
   const evaluated = new Map<string, FlagValue>();
+  /**
+   * The manager whose rules have loaded and been reported as working, at least once. Once set it
+   * stays: a later failed reload or refresh keeps serving the rules already in memory, so it must
+   * not bring a server-rendered value back. Another manager (a new context) starts unverified.
+   */
+  const verifiedLoad = shallowRef<FlagManager | null>(null);
   let sequence = 0;
   // The SDK keeps returning the same error object until a later attempt replaces it, so the same
   // object seen again (a re-prime during the pause after a failure) is not a new failure.
@@ -110,6 +138,17 @@ export function createRuntime(options: ZenmanagePluginOptions): ZenmanageRuntime
     if (failure !== lastReported) {
       lastReported = failure;
       options.onError?.(failure);
+    }
+  }
+
+  /**
+   * Remembers that the rules loaded without a failure. Only an SDK that reports failures
+   * (`getLoadError()`, 5.2.0) can vouch for that, so an earlier one never counts: its empty list
+   * can't be told apart from a failed load.
+   */
+  function verifyLoad(target: FlagManager): void {
+    if (loadErrorOf(target) === null) {
+      verifiedLoad.value = target;
     }
   }
 
@@ -137,6 +176,7 @@ export function createRuntime(options: ZenmanagePluginOptions): ZenmanageRuntime
       error.value = null;
       lastReported = null;
       isReady.value = true;
+      verifyLoad(target);
     }
   }
 
@@ -181,6 +221,7 @@ export function createRuntime(options: ZenmanagePluginOptions): ZenmanageRuntime
 
         lastReported = null;
         isReady.value = true;
+        verifyLoad(target);
       },
       (loadError: unknown) => {
         if (current !== sequence) {
@@ -239,6 +280,7 @@ export function createRuntime(options: ZenmanagePluginOptions): ZenmanageRuntime
       isReady.value = true;
       error.value = null;
       lastReported = null;
+      verifyLoad(target);
       revision.value += 1;
     } catch (refreshError) {
       // A rejection that isn't an Error is wrapped by the SDK too, and it is that object it will
@@ -319,6 +361,7 @@ export function createRuntime(options: ZenmanagePluginOptions): ZenmanageRuntime
   registerInternals(runtime, {
     evaluated,
     live,
+    loadVerified: () => verifiedLoad.value === manager.value,
     configuredDefaults: () => toValue(options.defaults),
     seedManager: manager.value,
     checkLoad,

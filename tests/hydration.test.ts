@@ -158,8 +158,51 @@ describe('hydration', () => {
     expect(text('m')).toBe(shown);
   });
 
-  it('ignores a bootstrapped value of a different type than the composable asks for', async () => {
-    installFakeApi([flag('limit', 7)]);
+  it.each([
+    { name: 'a number read as a string', value: 7, fallback: 'none', shown: '|ready' },
+    { name: 'a string read as a number', value: 'seven', fallback: 5, shown: '0|ready' },
+    { name: 'a string read as a boolean', value: 'true', fallback: true, shown: 'false|ready' },
+    { name: 'a number read as a boolean', value: 1, fallback: true, shown: 'false|ready' },
+    { name: 'a boolean read as a number', value: true, fallback: 5, shown: '0|ready' },
+    { name: 'a boolean read as a string', value: true, fallback: 'none', shown: '|ready' },
+    { name: 'a number read as a JSON object', value: 7, fallback: { a: 1 }, shown: '{}|ready' },
+    { name: 'a string read as a JSON object', value: 'x', fallback: { a: 1 }, shown: '{}|ready' },
+    { name: 'a number read as an array', value: 7, fallback: ['a'], shown: '[]|ready' },
+    { name: 'an object read as an array', value: { b: 2 }, fallback: ['a'], shown: '[]|ready' },
+    {
+      name: 'an object kept as an object',
+      value: { b: 2 },
+      fallback: { a: 1 },
+      shown: '{"b":2}|ready',
+    },
+    { name: 'an array kept as an array', value: [1, 2], fallback: ['a'], shown: '[1,2]|ready' },
+  ])(
+    'shows the server reading of a bootstrapped value of another type: $name',
+    ({ value, fallback, shown }) => {
+      installFakeApi([flag('limit', 7)]).goOffline();
+      const container = document.createElement('div');
+      document.body.appendChild(container);
+      const app = createApp(
+        defineComponent({
+          render: () => h(FlagOutput, { flagKey: 'limit', fallback, id: 'c' }),
+        })
+      );
+      app.use(
+        createZenmanagePlugin({
+          environmentToken: CLIENT_KEY,
+          enableUsageReporting: false,
+          bootstrap: buildBootstrapPayload({ limit: value }),
+        })
+      );
+
+      app.mount(container);
+
+      expect(text('c')).toBe(shown);
+    }
+  );
+
+  it('keeps the server reading of a mistyped value when the rules never load', async () => {
+    installFakeApi([flag('limit', 7)]).goOffline();
     const container = document.createElement('div');
     document.body.appendChild(container);
     const app = createApp(
@@ -174,11 +217,36 @@ describe('hydration', () => {
         bootstrap: buildBootstrapPayload({ limit: 7 }),
       })
     );
-
     app.mount(container);
+    await new Promise((resolve) => setTimeout(resolve, 20));
 
-    expect(text('c')).toBe('none|loading');
+    expect(text('c')).toBe('|ready');
   });
+
+  it.each(['constructor', 'toString', 'missing'])(
+    'shows the default for the key %s, which the payload does not hold',
+    (key) => {
+      installFakeApi([flag('limit', 7)]);
+      const container = document.createElement('div');
+      document.body.appendChild(container);
+      const app = createApp(
+        defineComponent({
+          render: () => h(FlagOutput, { flagKey: key, fallback: 'none', id: 'c' }),
+        })
+      );
+      app.use(
+        createZenmanagePlugin({
+          environmentToken: CLIENT_KEY,
+          enableUsageReporting: false,
+          bootstrap: buildBootstrapPayload({ limit: 7 }),
+        })
+      );
+
+      app.mount(container);
+
+      expect(text('c')).toBe('none|loading');
+    }
+  );
 
   it('hydrates a flag the server answered from a default without a mismatch', async () => {
     installFakeApi([flag('new-checkout', true)]);
