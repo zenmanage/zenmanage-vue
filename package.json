@@ -1,6 +1,6 @@
 {
   "name": "@zenmanage/vue",
-  "version": "2.4.0",
+  "version": "2.4.1",
   "description": "Vue 3 plugin, composables and SSR helpers for Zenmanage feature flags",
   "keywords": [
     "vue",
