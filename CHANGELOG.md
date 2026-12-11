@@ -1,5 +1,11 @@
 # @zenmanage/vue
 
+## 2.4.1
+
+### Patch Changes
+
+- Updated the development dependency `prettier` (3.8.3 to 3.10.2) and reformatted one line of the source to match it. These updates don't change what you install or how the SDK behaves.
+
 ## 2.4.0
 
 ### Changed
