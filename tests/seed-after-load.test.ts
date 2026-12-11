@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
 import type { Flag, FlagManager, FlagValue } from '@zenmanage/sdk';
+import { Context } from '@zenmanage/sdk';
 import { describe, expect, it, vi } from 'vitest';
+import { ref } from 'vue';
 import { useBooleanFlag, useFlag, useVariant } from '../src/composables';
 import { buildBootstrapPayload } from '../src/bootstrap';
+import { internalsOf } from '../src/internal';
 import { flag, installFakeApi } from './fakeApi';
 import { CLIENT_KEY, mountComposable } from './helpers';
 
@@ -117,6 +120,35 @@ describe('a server value when the browser’s rules load', () => {
 
     expect(plugin.runtime.error.value).toBe(failure);
     expect(result.value.value).toBe(false);
+  });
+
+  it('judges each manager on its own after the context changes', async () => {
+    // The first manager can say its load worked. The one for the new context can't.
+    const next = {
+      all: vi.fn(async () => [] as Flag[]),
+      single: vi.fn(async () => ({ isEnabled: () => false }) as unknown as Flag),
+      refreshRules: vi.fn(async () => {}),
+    } as unknown as FlagManager;
+    (next as unknown as { withDefaults: unknown }).withDefaults = () => next;
+    const first = {
+      ...(next as object),
+      withDefaults: () => first,
+      withContext: () => next,
+      getLoadError: () => null,
+    } as unknown as FlagManager;
+    const context = ref<Context | undefined>(undefined);
+    const { plugin } = mountComposable(
+      () => useBooleanFlag('beta'),
+      options({ client: { flags: () => first } as never, context })
+    );
+    const { loadVerified } = internalsOf(plugin.runtime);
+    await vi.waitFor(() => expect(loadVerified()).toBe(true));
+
+    context.value = Context.single('user', 'u1');
+    await plugin.runtime.whenReady();
+
+    expect(plugin.runtime.manager).toBe(next);
+    expect(loadVerified()).toBe(false);
   });
 
   it('keeps the server value when the load failed', async () => {
