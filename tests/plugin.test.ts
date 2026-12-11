@@ -318,6 +318,55 @@ describe('the bootstrap payload', () => {
       expect(runtime.defaults?.get('a')).toBe(true);
     });
 
+    it('stay dropped when the context goes back to the server user', async () => {
+      installFakeApi([flag('other', 1)]);
+      const context = ref<Context | undefined>(Context.single('user', 'u-1', 'Jane'));
+
+      const { runtime } = installed({ environmentToken: CLIENT_KEY, bootstrap: payload, context });
+      await runtime.whenReady();
+
+      context.value = Context.single('user', 'u-2');
+      await nextTick();
+      context.value = Context.single('user', 'u-1', 'Jane');
+      await nextTick();
+      await runtime.whenReady();
+
+      expect(runtime.defaults?.get('a')).toBeUndefined();
+      expect((await runtime.manager.single('a', false)).getValue()).toBe(false);
+    });
+
+    it('are not used for a context other than the one the payload carries', async () => {
+      installFakeApi([flag('other', 1)]);
+
+      const { runtime } = installed({
+        environmentToken: CLIENT_KEY,
+        bootstrap: payload,
+        context: Context.single('user', 'someone-else'),
+      });
+      await runtime.whenReady();
+
+      expect(runtime.defaults?.get('a')).toBeUndefined();
+      expect((await runtime.manager.single('a', false)).getValue()).toBe(false);
+    });
+
+    it('count for the starting context when the payload carries none', async () => {
+      installFakeApi([flag('other', 1)]);
+      const context = ref<Context | undefined>(Context.single('user', 'u-1'));
+
+      const { runtime } = installed({
+        environmentToken: CLIENT_KEY,
+        bootstrap: buildBootstrapPayload({ a: true }),
+        context,
+      });
+      await runtime.whenReady();
+      expect(runtime.defaults?.get('a')).toBe(true);
+
+      context.value = Context.single('user', 'u-2');
+      await nextTick();
+
+      expect(runtime.defaults?.get('a')).toBeUndefined();
+    });
+
     it('leave the configured defaults in place when the context changes', async () => {
       installFakeApi([flag('other', 1)]);
       const context = ref<Context | undefined>(Context.single('user', 'u-1', 'Jane'));

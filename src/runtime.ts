@@ -78,15 +78,25 @@ export function createRuntime(options: ZenmanagePluginOptions): ZenmanageRuntime
     options.context === undefined
       ? contextFromBootstrapPayload(bootstrap)
       : toValue(options.context);
-  // The server's values are answers for the user it rendered for. Once the context changes
+  // The server's values are answers for the user it rendered for: the context the payload carries,
+  // or, when it carries none, the one this page started with. Once the context is anything else
   // (someone else signed in) they would hand that user the previous user's targeted answers
-  // whenever the rules can't load or hold no such flag, so they are dropped.
-  const seedContextSignature = describeContext(currentContext());
-  const currentDefaults = (): DefaultsCollection | undefined =>
-    mergeDefaults(
+  // whenever the rules can't load or hold no such flag, so they are dropped, and they stay
+  // dropped if the context later goes back, because by then they are stale.
+  const seedContextSignature = describeContext(
+    contextFromBootstrapPayload(bootstrap) ?? currentContext()
+  );
+  let bootstrapLapsed = false;
+  const currentDefaults = (): DefaultsCollection | undefined => {
+    if (!bootstrapLapsed && describeContext(currentContext()) !== seedContextSignature) {
+      bootstrapLapsed = true;
+    }
+
+    return mergeDefaults(
       toValue(options.defaults),
-      describeContext(currentContext()) === seedContextSignature ? bootstrapDefaults : undefined
+      bootstrapLapsed ? undefined : bootstrapDefaults
     );
+  };
 
   // The manager is copied even without a context or defaults, so this app's context and defaults
   // never reach the client's own manager, which other callers of the same client share. With
