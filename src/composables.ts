@@ -125,8 +125,7 @@ function useEvaluation<T extends FlagValue>(
       flags === undefined
         ? undefined
         : (Object.getOwnPropertyDescriptor(flags, currentKey.value)?.value as
-            | FlagValue
-            | undefined);
+            FlagValue | undefined);
 
     if (candidate === undefined || runtime.manager !== seedManager) {
       return undefined;
