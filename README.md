@@ -300,7 +300,7 @@ const bootstrap = buildBootstrapScript(await plugin.runtime.getBootstrapPayload(
 app.use(createZenmanagePlugin({ environmentToken: 'cli_your_client_key_here' }));
 ```
 
-The browser's plugin reads that `<script>` tag by itself. The payload holds only the flags the page read, and the context only if you ask for it with `getBootstrapPayload({ includeContext: true })`. The browser starts from the server's values, then switches to its own once its rules load, including rules that hold no flags: your defaults show then. If they never load, or the load fails, the server's values stay. Telling the two apart needs `@zenmanage/sdk` 5.2.0 or later: with an earlier version, rules with no flags also keep the server's values.
+The browser's plugin reads that `<script>` tag by itself. The payload holds only the flags the page read, and the context only if you ask for it with `getBootstrapPayload({ includeContext: true })`. The browser starts from the server's values, then switches to its own once its rules load, including rules that hold no flags: your defaults show then. If they never load, or the load fails, the server's values stay. A server value of another type than your default shows as the server read it: `false`, `0`, `''`, `{}` or `[]`. Telling the two apart needs `@zenmanage/sdk` 5.2.0 or later: with an earlier version, rules with no flags also keep the server's values.
 
 See [docs/SSR.md](docs/SSR.md) for Vite SSR and Nuxt in full.
 
