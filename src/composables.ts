@@ -118,15 +118,17 @@ function useEvaluation<T extends FlagValue>(
   // to the manager it was evaluated for: after the context changes it's another user's answer.
   const seed = computed(() => {
     const flags = runtime.bootstrap?.flags;
-    const seededKey = currentKey.value;
 
-    if (
-      flags === undefined ||
-      // A key the payload doesn't hold, even one every object inherits, such as `constructor`.
-      !Object.prototype.hasOwnProperty.call(flags, seededKey) ||
-      flags[seededKey] === undefined ||
-      runtime.manager !== seedManager
-    ) {
+    // A key the payload doesn't hold, even one every object inherits, such as `constructor`,
+    // has no own property to read.
+    const candidate =
+      flags === undefined
+        ? undefined
+        : (Object.getOwnPropertyDescriptor(flags, currentKey.value)?.value as
+            | FlagValue
+            | undefined);
+
+    if (candidate === undefined || runtime.manager !== seedManager) {
       return undefined;
     }
 
@@ -139,7 +141,7 @@ function useEvaluation<T extends FlagValue>(
     const rulesLoaded = loaded !== null && (loaded.size > 0 || loadVerified());
     return rulesLoaded && settled.value !== null
       ? undefined
-      : readPayloadValue(flags[seededKey], defaultValue.value);
+      : readPayloadValue(candidate, defaultValue.value);
   });
 
   const value = computed(() => {
