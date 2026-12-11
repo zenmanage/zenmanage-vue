@@ -1,5 +1,15 @@
 # @zenmanage/vue
 
+## 2.4.0
+
+### Changed
+
+- 0b1cf80: The server's bootstrap values now stop being defaults once the context changes to another user. They were evaluated for the user the server rendered for, but the plugin kept them in the manager's defaults, so `runtime.manager.single(key)` could answer with the first user's value when the new load had no such flag or failed. They count only for the context the payload carries (or, when it carries none, the one the page started with), and once dropped they stay dropped, even if the context goes back. The `defaults` you configure are unaffected. Composables were never affected, because they pass their own default.
+- 973fe1c: On a server-rendered page, a rules load that works and holds no flags now ends the server's value: the composables and `FlagGate` show your default, as they do for any other flag the rules don't hold. Before, the browser kept the server's value, because an empty list looked the same as a load that failed. A load that fails still keeps the server's value. This needs `@zenmanage/sdk` 5.2.0 or later: with an earlier version an empty list keeps the server's value, as before.
+- 429bd78: On a server-rendered page, a value in the server's payload that has another type than your default now shows what the server showed: `false`, `0`, `''`, `{}` or `[]`. Before, the composables and `FlagGate` ignored the value and showed your default until the rules loaded, and kept it if they never did, so the first render differed from the server's HTML.
+
+- Updated the development dependencies `jsdom` (26.1.0 to 31.0.1), `@types/node` (22.20.7 to 26.6.11), `vite` (8.4.0 to 8.4.1) and `vue` (3.5.46 to 3.5.47). These updates don't change the code or what you install.
+
 ## 2.3.0
 
 ### Minor Changes
