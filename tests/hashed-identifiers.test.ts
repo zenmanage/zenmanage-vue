@@ -298,9 +298,14 @@ describe('FlagGate and useBooleanFlag on a hashed rules file', () => {
   it('keeps them closed for an identifier that is not listed', async () => {
     stubFile(gated, marker());
 
-    const { wrapper } = mountComponent(Gates, { context: Context.single('user', 'bob') });
+    const { wrapper, plugin } = mountComponent(Gates, { context: Context.single('user', 'bob') });
 
     await vi.waitFor(() => expect(wrapper.text()).toBe('gate closedsegment closed'));
+    // Both gates have resolved by now: let the rules load and every re-evaluation finish, then
+    // check that nothing opened them afterwards
+    await plugin.runtime.whenReady();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(wrapper.text()).toBe('gate closedsegment closed');
   });
 
   it('reads the same through useBooleanFlag', async () => {
@@ -327,23 +332,34 @@ describe('refresh() on a hashed rules file', () => {
     after: Record<string, unknown>,
     expectedAfter: string
   ): Promise<{ before: string; after: string; error: Error | null; reloaded: boolean }> {
-    let served = before;
+    // A flag whose value is different in the two files, so that waiting for it to change waits for
+    // the refreshed rules to be read, even when the identifier flag serves `match` both times
+    const withCanary = (file: Record<string, unknown>, value: string): Record<string, unknown> => ({
+      ...file,
+      flags: [...(file.flags as unknown[]), flagPayload('canary', 'string', { string: value })],
+    });
+    let served = withCanary(before, 'old');
     const fetchMock = stubFiles(() => served);
     const fileLoads = (): number =>
       fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/rules.json')).length;
 
     const { result } = mountComposable(
-      () => ({ value: useVariant('context-equal', 'fallback'), rules: useZenmanage() }),
+      () => ({
+        value: useVariant('context-equal', 'fallback'),
+        canary: useVariant('canary', 'unset'),
+        rules: useZenmanage(),
+      }),
       { context: Context.single('user', 'alice') }
     );
-    await vi.waitFor(() => expect(result.value.isLoading.value).toBe(false));
+    await vi.waitFor(() => expect(result.canary.variant.value).toBe('old'));
     const variantBefore = result.value.variant.value;
     const loadsBefore = fileLoads();
 
-    served = after;
+    served = withCanary(after, 'new');
     await result.rules.refresh();
-    // A refresh doesn't set isLoading, and the composable re-reads a tick later: wait for it to
-    // settle on what the new rules serve
+    // A refresh doesn't set isLoading, and the composables re-read a tick later: wait for the
+    // canary to show the new file, and for the identifier flag to settle on what it serves
+    await vi.waitFor(() => expect(result.canary.variant.value).toBe('new'));
     await vi.waitFor(() => expect(result.value.variant.value).toBe(expectedAfter));
 
     return {
