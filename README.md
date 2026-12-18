@@ -28,7 +28,7 @@ This package extends [`@zenmanage/sdk`](https://www.npmjs.com/package/@zenmanage
 npm install @zenmanage/vue @zenmanage/sdk vue
 ```
 
-Requires Vue 3.4 or newer, `@zenmanage/sdk` 4.0.0 or newer, and Node.js 22 or newer for server rendering and builds.
+Requires Vue 3.4 or newer, `@zenmanage/sdk` 5.3.0 or newer, and Node.js 22 or newer for server rendering and builds.
 
 ## Key Compatibility
 
@@ -254,6 +254,8 @@ app.use(createZenmanagePlugin({ environmentToken: 'cli_your_client_key_here', co
 ```
 
 `context` and `defaults` are compared by content, so a new-but-equal object doesn't restart loading.
+
+The API can list the identifiers that rules and segments target as hashes, so a client key can't be used to read a list of your users' emails or IDs. Pass the identifier as it is, and don't hash it yourself: `@zenmanage/sdk` hashes the context's identifier the same way before it compares, so the rules match as they do without hashing. That holds in the browser and for server rendering, and for the context the server sends to the browser with `includeContext`. It needs `@zenmanage/sdk` 5.3.0 or later, which is why this package requires it. Hashing hides the list, not the people on it: the salt travels with the rules, so someone who already has an email or ID can check it against the file, and guessable identifiers (emails, sequential IDs) can be tested offline. Random IDs hold up; don't treat hashed identifiers as confidential.
 
 ### A/B Testing with `useVariant`
 
