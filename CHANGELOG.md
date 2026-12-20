@@ -1,5 +1,15 @@
 # @zenmanage/vue
 
+## 2.5.0
+
+### Minor Changes
+
+- Rules on a user's identifier and segment membership keep matching when the API hashes identifiers in the flag JSON. Nothing changes in your code: pass the raw identifier in the plugin's `context` as before, in the browser, for server rendering and for the context the server sends with `includeContext`. This needs `@zenmanage/sdk` 5.3.0 or later, so the peer dependency range is now `^5.3.0` (it was `^4.0.0 || ^5.0.0`).
+
+### Patch Changes
+
+- Updated the development dependencies `@types/node` (26.6.11 to 26.6.12), `eslint-config-prettier` (10.1.9 to 10.2.0), `vite` (8.4.1 to 8.4.3), `@typescript-eslint/eslint-plugin` and `@typescript-eslint/parser` (8.74.0 to 8.76.0) and `jsdom` (31.0.1 to 31.3.0), and pinned the GitHub Actions that CI and publishing use by commit SHA. These updates don't change the code or what you install.
+
 ## 2.4.1
 
 ### Patch Changes
