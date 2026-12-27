@@ -131,7 +131,7 @@ function useEvaluation<T extends FlagValue>(
       return undefined;
     }
 
-    // The SDK answers with no flags, rather than an error, when it can't reach the API. From
+    // When the SDK can't reach the API it doesn't throw, and `live` is empty. From
     // `@zenmanage/sdk` 5.2.0 it also keeps the reason, so an empty list from a load that worked
     // is an environment with no flags: the browser shows the caller's default, and a later failed
     // reload doesn't bring the server's value back. An earlier SDK can't say, so there an empty

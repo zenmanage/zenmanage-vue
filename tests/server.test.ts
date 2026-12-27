@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Context, DefaultsCollection, type Logger } from '@zenmanage/sdk';
 import { version } from '../package.json';
 import {
@@ -14,6 +14,7 @@ import {
 } from '../src/server';
 import { DEFAULT_SERVER_CACHE_TTL } from '../src/types';
 import { flag, installFakeApi } from './fakeApi';
+import { serveDefaultsFromAll } from './fixedSdk';
 
 const TOKEN = 'srv_test_key';
 const base = { environmentToken: TOKEN, enableUsageReporting: false };
@@ -87,6 +88,29 @@ describe('server helpers', () => {
     expect((await manager.single('a', false)).asBool()).toBe(false);
     expect(payload.flags).toEqual({});
     expect(await getServerFlags(base)).toEqual([]);
+  });
+
+  describe('when the SDK answers a failed load with defaults', () => {
+    const input = { ...base, defaults: DefaultsCollection.fromObject({ a: false, extra: 'x' }) };
+
+    beforeEach(() => {
+      serveDefaultsFromAll();
+      installFakeApi([flag('a', true)]).goOffline();
+    });
+
+    it('lists the defaults, as the SDK does', async () => {
+      const flags = await getServerFlags(input);
+
+      expect(flags.map((f) => [f.getKey(), f.getValue()])).toEqual([
+        ['a', false],
+        ['extra', 'x'],
+      ]);
+    });
+
+    it('sends none of them to the browser as server values', async () => {
+      expect((await getBootstrapPayload(input)).flags).toEqual({});
+      expect((await getBootstrapPayload({ ...input, keys: ['a', 'extra'] })).flags).toEqual({});
+    });
   });
 
   it('loads every flag and supports preloading', async () => {

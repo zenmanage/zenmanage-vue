@@ -1,4 +1,4 @@
-import { Attribute, Context } from '@zenmanage/sdk';
+import { Attribute, Context, DefaultsCollection } from '@zenmanage/sdk';
 import { createSSRApp, defineComponent, h } from 'vue';
 import { renderToString } from 'vue/server-renderer';
 import { describe, expect, it } from 'vitest';
@@ -6,6 +6,7 @@ import { buildBootstrapScript } from '../src/bootstrap';
 import { createZenmanagePlugin } from '../src/plugin';
 import { FlagOutput, VariantOutput } from './components';
 import { flag, installFakeApi } from './fakeApi';
+import { serveDefaultsFromAll } from './fixedSdk';
 
 const SERVER_KEY = 'srv_test_server_key';
 
@@ -147,6 +148,21 @@ describe('the payload for the browser', () => {
     const { runtime } = await render(() => [h(FlagOutput, { flagKey: 'a', fallback: false })]);
 
     expect((await runtime.getBootstrapPayload()).flags).toEqual({ a: false });
+  });
+
+  it('holds only the defaults the page showed when the SDK answers a failed load with defaults', async () => {
+    serveDefaultsFromAll();
+    installFakeApi([flag('a', true)]).goOffline();
+
+    const { html, runtime } = await render(
+      () => [h(FlagOutput, { flagKey: 'a', fallback: false })],
+      { defaults: DefaultsCollection.fromObject({ a: true, extra: 'x' }) }
+    );
+
+    expect(html).toContain('false|ready');
+    expect((await runtime.getBootstrapPayload()).flags).toEqual({ a: false });
+    // Limited to named flags it holds live values, and there are none
+    expect((await runtime.getBootstrapPayload({ keys: ['a', 'extra'] })).flags).toEqual({});
   });
 
   it('holds the value the server evaluated, not the default the page asked with', async () => {

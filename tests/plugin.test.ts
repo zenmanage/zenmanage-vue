@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { Context, DefaultsCollection, Zenmanage } from '@zenmanage/sdk';
+import { Context, DefaultsCollection, FlagManager, Zenmanage } from '@zenmanage/sdk';
 import { createApp, nextTick, ref } from 'vue';
 import { describe, expect, it, vi } from 'vitest';
 import { version } from '../package.json';
@@ -151,7 +151,7 @@ describe('preloading', () => {
 
     await expect(runtime.preload()).resolves.toBeUndefined();
 
-    vi.spyOn(runtime.manager, 'all').mockRejectedValue(new Error('down'));
+    vi.spyOn(FlagManager.prototype, 'all').mockRejectedValue(new Error('down'));
     await expect(runtime.preload()).rejects.toThrow('down');
   });
 
@@ -159,18 +159,20 @@ describe('preloading', () => {
     installFakeApi([]);
     const { runtime } = installed({ environmentToken: CLIENT_KEY });
     await runtime.whenReady();
-    let release: (value: never[]) => void = () => undefined;
-    vi.spyOn(runtime.manager, 'all').mockImplementationOnce(
-      () => new Promise<never[]>((resolve) => (release = resolve))
-    );
+    let fail: (error: Error) => void = () => undefined;
+    const all = vi
+      .spyOn(FlagManager.prototype, 'all')
+      .mockImplementationOnce(() => new Promise<never[]>((_, reject) => (fail = reject)));
 
     const stale = runtime.preload();
     const fresh = runtime.preload();
     await fresh;
-    release([]);
+    fail(new Error('too late'));
     await stale;
 
+    expect(all).toHaveBeenCalledTimes(2);
     expect(runtime.isReady.value).toBe(true);
+    expect(runtime.error.value).toBeNull();
   });
 });
 

@@ -1,5 +1,11 @@
 # @zenmanage/vue
 
+## [Unreleased]
+
+### Patch Changes
+
+- Ready for the versions of `@zenmanage/sdk` after 5.3.2, in which `all()` lists your defaults when the rules can't be loaded (up to 5.3.2 it lists nothing). The plugin took any list with flags in it for rules that had loaded. So on a server-rendered page whose browser can't load the rules, the server's values would have been replaced by your defaults, and `getBootstrapPayload()` on the server would have sent your `defaults` to the browser as flag values. Now the server's values stay on screen and the payload holds only flags from the rules, as before. Update this package before, or together with, `@zenmanage/sdk`. Nothing changes with 5.3.2 or earlier. (ZEN-2547)
+
 ## 2.5.1
 
 ### Patch Changes
