@@ -1,5 +1,11 @@
 # @zenmanage/vue
 
+## 2.5.1
+
+### Patch Changes
+
+- Updated the development dependencies `vite` (8.4.3 to 8.4.4), `eslint` (10.16.0 to 10.17.0), `@changesets/cli` (3.1.0 to 3.2.0) and `prettier` (3.10.2 to 3.10.3), and the `changesets/action` action (2.1.2 to 2.2.0) that publishing uses. These updates don't change the code or what you install.
+
 ## 2.5.0
 
 ### Minor Changes
