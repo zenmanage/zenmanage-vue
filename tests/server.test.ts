@@ -14,7 +14,6 @@ import {
 } from '../src/server';
 import { DEFAULT_SERVER_CACHE_TTL } from '../src/types';
 import { flag, installFakeApi } from './fakeApi';
-import { serveDefaultsFromAll } from './fixedSdk';
 
 const TOKEN = 'srv_test_key';
 const base = { environmentToken: TOKEN, enableUsageReporting: false };
@@ -94,7 +93,6 @@ describe('server helpers', () => {
     const input = { ...base, defaults: DefaultsCollection.fromObject({ a: false, extra: 'x' }) };
 
     beforeEach(() => {
-      serveDefaultsFromAll();
       installFakeApi([flag('a', true)]).goOffline();
     });
 

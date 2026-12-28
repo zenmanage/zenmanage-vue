@@ -31,21 +31,16 @@ function toError(error: unknown): Error {
   return error instanceof Error ? error : new Error(String(error));
 }
 
-/** Whether the manager can report a failed load: `getLoadError()` came with `@zenmanage/sdk` 5.2.0. */
-function canReportLoadError(manager: FlagManager): boolean {
-  return typeof (manager as { getLoadError?: unknown }).getLoadError === 'function';
-}
-
 /**
  * Why the manager's last rules load failed, or `null` if it didn't. `all()` and `single()` serve
  * defaults instead of throwing when the rules can't be loaded, so this is the only way to see it.
- * `getLoadError()` came with `@zenmanage/sdk` 5.2.0: with an earlier version there is nothing to
- * read, and this returns `undefined` ("the SDK can't say") rather than `null` ("it didn't fail").
+ * A mock manager in an app's tests may have no `getLoadError()`: then this returns `undefined`
+ * ("it can't say") rather than `null` ("it didn't fail").
  */
 function loadErrorOf(manager: FlagManager): Error | null | undefined {
-  return canReportLoadError(manager)
-    ? ((manager as { getLoadError: () => Error | null }).getLoadError() ?? null)
-    : undefined;
+  const { getLoadError } = manager as Partial<FlagManager>;
+
+  return getLoadError ? (getLoadError.call(manager) ?? null) : undefined;
 }
 
 function isReactive(source: MaybeRefOrGetter<unknown>): boolean {
@@ -100,9 +95,8 @@ export function createRuntime(options: ZenmanagePluginOptions): ZenmanageRuntime
   };
 
   // The manager is copied even without a context or defaults, so this app's context and defaults
-  // never reach the client's own manager, which other callers of the same client share. With
-  // `@zenmanage/sdk` 5.1.0 or later the copy shares the client's rules, so they are parsed once per
-  // cache lifetime; earlier versions make each copy read the cache and parse the rules itself.
+  // never reach the client's own manager, which other callers of the same client share. The copy
+  // shares the client's rules, their expiry and the wait after a failed load.
   const buildManager = (): FlagManager => {
     let manager = client.flags().withDefaults(currentDefaults() ?? new DefaultsCollection());
     const context = currentContext();
@@ -143,9 +137,9 @@ export function createRuntime(options: ZenmanagePluginOptions): ZenmanageRuntime
   }
 
   /**
-   * Remembers that the rules loaded without a failure. Only an SDK that reports failures
-   * (`getLoadError()`, 5.2.0) can vouch for that, so an earlier one never counts: its empty list
-   * can't be told apart from a failed load.
+   * Remembers that the rules loaded without a failure. Only a manager with `getLoadError()` can
+   * vouch for that, so a mock without it never counts: its empty list can't be told apart from a
+   * failed load.
    */
   function verifyLoad(target: FlagManager): void {
     if (loadErrorOf(target) === null) {
@@ -164,7 +158,7 @@ export function createRuntime(options: ZenmanagePluginOptions): ZenmanageRuntime
   function checkLoad(target: FlagManager): void {
     const loadError = loadErrorOf(target);
 
-    // Another context's load, or an SDK that can't say: nothing to learn from it
+    // Another context's load, or a mock manager that can't say: nothing to learn from it
     if (target !== manager.value || loadError === undefined) {
       return;
     }

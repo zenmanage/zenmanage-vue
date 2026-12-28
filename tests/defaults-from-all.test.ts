@@ -1,11 +1,10 @@
 // @vitest-environment jsdom
 import { DefaultsCollection, Zenmanage, type FlagValue } from '@zenmanage/sdk';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 import { buildBootstrapPayload } from '../src/bootstrap';
 import { useBooleanFlag, useConfig, useFlag, useVariant } from '../src/composables';
 import { flag, installFakeApi } from './fakeApi';
-import { serveDefaultsFromAll } from './fixedSdk';
 import { CLIENT_KEY, mountComposable } from './helpers';
 
 /**
@@ -53,8 +52,6 @@ async function failed(result: Reads): Promise<void> {
 }
 
 describe('a server value when the SDK answers a failed load with defaults', () => {
-  beforeEach(serveDefaultsFromAll);
-
   it('stays on screen', async () => {
     installFakeApi([flag('beta', false)]).goOffline();
     const { result } = mountReads();
