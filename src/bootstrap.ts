@@ -38,7 +38,8 @@ function isFlagValue(value: unknown): value is FlagValue {
 
 /**
  * Builds the payload `NextFlagsProvider` reads. Accepts the flags straight from
- * `getServerFlags`, or a plain `{ key: value }` record.
+ * `getServerFlags`, or a plain `{ key: value }` record. When the rules can't be loaded, that list
+ * can hold your `defaults`. `getBootstrapPayload` leaves them out.
  */
 export function buildBootstrapPayload(
   flags: Flag[] | Record<string, FlagValue>,

@@ -18,6 +18,7 @@ import {
 import { createPluginClient } from './client';
 import { describeDefaults, mergeDefaults } from './defaults';
 import { registerInternals } from './internal';
+import { loadedFlags } from './loaded-flags';
 import {
   DEFAULT_BOOTSTRAP_ELEMENT_ID,
   type BootstrapPayload,
@@ -200,7 +201,7 @@ export function createRuntime(options: ZenmanagePluginOptions): ZenmanageRuntime
     isLoading.value = true;
     isReady.value = false;
 
-    return target.all().then(
+    return loadedFlags(target).then(
       (flags) => {
         if (current !== sequence) {
           return;
@@ -209,7 +210,7 @@ export function createRuntime(options: ZenmanagePluginOptions): ZenmanageRuntime
         live.value = new Set(flags.map((flag) => flag.getKey()));
         isLoading.value = false;
 
-        // The SDK served what it had (defaults, or older rules) because the load failed
+        // The load failed, and the SDK serves what it has: older rules, or else the defaults
         const loadError = loadErrorOf(target);
 
         if (loadError) {
@@ -269,7 +270,7 @@ export function createRuntime(options: ZenmanagePluginOptions): ZenmanageRuntime
 
     try {
       await target.refreshRules();
-      const flags = await target.all();
+      const flags = await loadedFlags(target);
 
       // The context changed while this ran: the new manager's own load is the one that counts.
       if (target !== manager.value) {
@@ -318,9 +319,9 @@ export function createRuntime(options: ZenmanagePluginOptions): ZenmanageRuntime
 
     if (payloadOptions.keys) {
       const wanted = new Set(payloadOptions.keys);
-      const all = await manager.value.all();
+      const loaded = await loadedFlags(manager.value);
       flags = Object.fromEntries(
-        all
+        loaded
           .filter((flag) => wanted.has(flag.getKey()))
           .map((flag) => [flag.getKey(), flag.getValue()])
       );

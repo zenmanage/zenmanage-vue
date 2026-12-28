@@ -10,8 +10,9 @@ export interface RuntimeInternals {
   /** The flags the composables have read, for `runtime.getBootstrapPayload()`. */
   evaluated: Map<string, FlagValue>;
   /**
-   * Which flags the loaded rules contain, or `null` until they have loaded. Tells "the live
-   * value" apart from "the SDK fell back to the default because nothing loaded".
+   * Which flags the loaded rules contain, or `null` until they have loaded. Never a default the
+   * SDK served because they couldn't load (see `loadedFlags`). Tells "the live value" apart from
+   * "the SDK fell back to the default because nothing loaded".
    */
   live: ShallowRef<ReadonlySet<string> | null>;
   /**

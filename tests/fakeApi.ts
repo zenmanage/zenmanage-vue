@@ -18,6 +18,8 @@ export interface FakeApi {
   setFlags(flags: FlagData[]): void;
   /** Makes every request fail, as if the API were unreachable. */
   goOffline(): void;
+  /** Undoes `goOffline()`: requests are answered again. */
+  goOnline(): void;
 }
 
 type Primitive = boolean | string | number;
@@ -107,6 +109,9 @@ export function installFakeApi(initialFlags: FlagData[] = []): FakeApi {
     },
     goOffline() {
       offline = true;
+    },
+    goOnline() {
+      offline = false;
     },
   };
 }

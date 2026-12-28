@@ -1,6 +1,7 @@
 import { DefaultsCollection, type Flag, type FlagManager, type FlagValue } from '@zenmanage/sdk';
 import { buildBootstrapPayload } from './bootstrap';
 import { createServerClient } from './client';
+import { loadedFlags } from './loaded-flags';
 import { readFlag } from './read';
 import type {
   BootstrapPayload,
@@ -39,6 +40,10 @@ export async function getServerFlag(input: ServerFlagInput): Promise<Flag> {
   return manager.single(input.key, input.defaultValue);
 }
 
+/**
+ * Evaluates every flag. When the rules can't be loaded, the list holds what `manager.all()` in
+ * `@zenmanage/sdk` answers then: your `defaults`, or nothing with version 5.3.2 or earlier.
+ */
 export async function getServerFlags(input: ServerFlagsInput): Promise<Flag[]> {
   const manager = createServerManager(input);
   return manager.all();
@@ -74,10 +79,11 @@ export async function getFlagValue<T extends FlagValue>(
 
 /**
  * Evaluates flags on the server and packages them for the browser's plugin. Pass `keys` to
- * send only the flags the page reads.
+ * send only the flags the page reads. The payload holds only flags from the rules, never your
+ * `defaults`, so it is empty when no rules could be loaded.
  */
 export async function getBootstrapPayload(input: ServerBootstrapInput): Promise<BootstrapPayload> {
-  const flags = await getServerFlags(input);
+  const flags = await loadedFlags(createServerManager(input));
   const wanted = input.keys ? new Set(input.keys) : null;
 
   return buildBootstrapPayload(
