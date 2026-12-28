@@ -1,6 +1,6 @@
 # @zenmanage/vue
 
-## [Unreleased]
+## 2.5.2
 
 ### Patch Changes
 
