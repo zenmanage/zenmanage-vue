@@ -19,9 +19,8 @@ export function createServerRuntime(options: ServerFlagsInput): VueFlagsRuntime 
   const client = createServerClient(options);
 
   // Every call gets its own copy of the client's manager, so one request's context and defaults
-  // never reach another's. With `@zenmanage/sdk` 5.1.0 or later the copy shares the client's
-  // rules and their expiry, so the rules are parsed once per cache lifetime. Earlier versions
-  // make each copy read the shared cache and parse the rules itself, on every call.
+  // never reach another's. The copy shares the client's rules, their expiry and the wait
+  // after a failed load, so calls load and parse the rules once per cache lifetime between them.
   let manager = client.flags().withDefaults(options.defaults ?? new DefaultsCollection());
 
   if (options.context) {
@@ -42,7 +41,7 @@ export async function getServerFlag(input: ServerFlagInput): Promise<Flag> {
 
 /**
  * Evaluates every flag. When the rules can't be loaded, the list holds what `manager.all()` in
- * `@zenmanage/sdk` answers then: your `defaults`, or nothing with version 5.3.2 or earlier.
+ * `@zenmanage/sdk` answers then: your `defaults`.
  */
 export async function getServerFlags(input: ServerFlagsInput): Promise<Flag[]> {
   const manager = createServerManager(input);

@@ -131,11 +131,11 @@ function useEvaluation<T extends FlagValue>(
       return undefined;
     }
 
-    // When the SDK can't reach the API it doesn't throw, and `live` is empty. From
-    // `@zenmanage/sdk` 5.2.0 it also keeps the reason, so an empty list from a load that worked
-    // is an environment with no flags: the browser shows the caller's default, and a later failed
-    // reload doesn't bring the server's value back. An earlier SDK can't say, so there an empty
-    // list keeps the server's value, as does a load that failed.
+    // When the SDK can't reach the API it doesn't throw, and `live` is empty. It also
+    // keeps the reason, so an empty list from a load that worked is an environment with no flags:
+    // the browser shows the caller's default, and a later failed reload doesn't bring the server's
+    // value back. A load that failed keeps the server's value, as does an empty list from a mock
+    // manager that can't say.
     const loaded = live.value;
     const rulesLoaded = loaded !== null && (loaded.size > 0 || loadVerified());
     return rulesLoaded && settled.value !== null

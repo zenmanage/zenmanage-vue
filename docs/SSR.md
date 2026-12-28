@@ -6,7 +6,7 @@ How `@zenmanage/vue` works with Vite SSR and Nuxt.
 
 1. On the server, the plugin evaluates flags while Vue renders. Each composable loads its flag in `onServerPrefetch`, so `renderToString` waits for it and the HTML carries the real value.
 2. After rendering, `runtime.getBootstrapPayload()` returns the flags the page read. You send them to the browser.
-3. In the browser, the plugin starts from those values. The first render matches the server HTML, so hydration doesn't mismatch or flash the default. Once the browser's rules load, its own evaluation replaces the server's value. This includes rules that load with no flags in them: the default shows then. If they never load, or the load fails (a blocked CDN, no network), the server's value stays. Telling the two apart needs `@zenmanage/sdk` 5.2.0 or later. With an earlier version, rules with no flags also keep the server's value.
+3. In the browser, the plugin starts from those values. The first render matches the server HTML, so hydration doesn't mismatch or flash the default. Once the browser's rules load, its own evaluation replaces the server's value. This includes rules that load with no flags in them: the default shows then. If they never load, or the load fails (a blocked CDN, no network), the server's value stays.
 
 Keys:
 
@@ -125,4 +125,4 @@ const enabled = await getFlagValue({ environmentToken, key: 'new-checkout', cont
 const payload = await getBootstrapPayload({ environmentToken, context, keys: ['new-checkout'] });
 ```
 
-`getFlagValue` reads the flag as the type of its second argument and uses it as the default for a flag that doesn't exist or when the API can't be reached. A flag of another type isn't converted: it reads as `false`, `0`, `''`, `{}` or `[]`.
+`getFlagValue` reads the flag as the type of its second argument and uses it as the default for a flag that doesn't exist or when no rules have loaded because the API can't be reached. Once rules have loaded, it keeps returning the values from those rules, also after a failed refresh. A flag of another type isn't converted: it reads as `false`, `0`, `''`, `{}` or `[]`.

@@ -6,7 +6,6 @@ import { buildBootstrapScript } from '../src/bootstrap';
 import { createZenmanagePlugin } from '../src/plugin';
 import { FlagOutput, VariantOutput } from './components';
 import { flag, installFakeApi } from './fakeApi';
-import { serveDefaultsFromAll } from './fixedSdk';
 
 const SERVER_KEY = 'srv_test_server_key';
 
@@ -151,7 +150,6 @@ describe('the payload for the browser', () => {
   });
 
   it('holds only the defaults the page showed when the SDK answers a failed load with defaults', async () => {
-    serveDefaultsFromAll();
     installFakeApi([flag('a', true)]).goOffline();
 
     const { html, runtime } = await render(

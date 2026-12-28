@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { loadedFlags } from '../src/loaded-flags';
 import { createServerManager } from '../src/server';
 import { flag, installFakeApi } from './fakeApi';
-import { serveDefaultsFromAll } from './fixedSdk';
 
 const createManager = () =>
   createServerManager({
@@ -45,7 +44,6 @@ describe('loadedFlags', () => {
   });
 
   it('is empty after a failed load, and does not try again at once', async () => {
-    serveDefaultsFromAll();
     const api = installFakeApi([flag('beta', true)]);
     api.goOffline();
     const manager = createManager();

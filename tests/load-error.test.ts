@@ -289,7 +289,7 @@ describe('a load that succeeds', () => {
   });
 });
 
-describe('with an SDK that has no getLoadError()', () => {
+describe('with a mock manager that has no getLoadError()', () => {
   const original = Object.getOwnPropertyDescriptor(FlagManager.prototype, 'getLoadError');
 
   beforeEach(() => {

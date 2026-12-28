@@ -28,7 +28,7 @@ This package extends [`@zenmanage/sdk`](https://www.npmjs.com/package/@zenmanage
 npm install @zenmanage/vue @zenmanage/sdk vue
 ```
 
-Requires Vue 3.4 or newer, `@zenmanage/sdk` 5.3.0 or newer, and Node.js 22 or newer for server rendering and builds.
+Requires Vue 3.4 or newer, `@zenmanage/sdk` 5.4.0 or newer, and Node.js 22 or newer for server rendering and builds.
 
 ## Key Compatibility
 
@@ -106,7 +106,7 @@ Options:
 - `preload?`: load every flag when the plugin is created (default: `true`)
 - `bootstrap?`: what the server evaluated, for the first render in the browser. See [Server-Side Rendering](#server-side-rendering)
 - `bootstrapElementId?`: id of the `<script>` tag to read the server's payload from
-- `onError?`: called once for each failed preload or refresh (a failed preload needs `@zenmanage/sdk` 5.2.0 or later)
+- `onError?`: called once for each failed preload or refresh
 
 Pass either `client` or `environmentToken`. Without one, `createZenmanagePlugin` throws.
 
@@ -255,7 +255,7 @@ app.use(createZenmanagePlugin({ environmentToken: 'cli_your_client_key_here', co
 
 `context` and `defaults` are compared by content, so a new-but-equal object doesn't restart loading.
 
-The API can list the identifiers that rules and segments target as hashes, so a client key can't be used to read a list of your users' emails or IDs. Pass the identifier as it is, and don't hash it yourself: `@zenmanage/sdk` hashes the context's identifier the same way before it compares, so the rules match as they do without hashing. That holds in the browser and for server rendering, and for the context the server sends to the browser with `includeContext`. It needs `@zenmanage/sdk` 5.3.0 or later, which is why this package requires it. Hashing hides the list, not the people on it: the salt travels with the rules, so someone who already has an email or ID can check it against the file, and guessable identifiers (emails, sequential IDs) can be tested offline. Random IDs hold up; don't treat hashed identifiers as confidential.
+The API can list the identifiers that rules and segments target as hashes, so a client key can't be used to read a list of your users' emails or IDs. Pass the identifier as it is, and don't hash it yourself: `@zenmanage/sdk` hashes the context's identifier the same way before it compares, so the rules match as they do without hashing. That holds in the browser and for server rendering, and for the context the server sends to the browser with `includeContext`. Hashing hides the list, not the people on it: the salt travels with the rules, so someone who already has an email or ID can check it against the file, and guessable identifiers (emails, sequential IDs) can be tested offline. Random IDs hold up; don't treat hashed identifiers as confidential.
 
 ### A/B Testing with `useVariant`
 
@@ -267,7 +267,9 @@ const { variant, isLoading } = useVariant('checkout-flow', 'control');
 
 `@zenmanage/sdk` falls back to your defaults. Composables and `FlagGate` resolve to their default and nothing throws while rendering, so a flag outage doesn't take your UI down. That's the default named on the read, or, for `useVariant`, `useBooleanFlag` and `FlagGate` without one, the entry in the plugin's [`defaults`](#plugin-defaults).
 
-The failed load is reported: `error` is set on the runtime and every composable, loading ends, `onError` is called once for that failure, and `runtime.isReady` stays `false`. The same holds when a read is what loads the rules: with `preload: false`, or once `cacheTtl` has passed. A failed load there sets `error` and calls `onError` once, and `isReady` isn't changed: only a failed preload makes it `false`, because composables already show their defaults, or the old rules the SDK keeps serving. `error` clears when a later load succeeds, and a runtime whose preload failed is ready again. A failed `refresh()` also sets `error`, calls `onError` and rethrows, and leaves `isReady` as it was. This needs `@zenmanage/sdk` 5.2.0 or later. With an earlier version a failed load isn't reported.
+The failed load is reported: `error` is set on the runtime and every composable, loading ends, `onError` is called once for that failure, and `runtime.isReady` stays `false`. The same holds when a read is what loads the rules: with `preload: false`, or once `cacheTtl` has passed. A failed load there sets `error` and calls `onError` once, and `isReady` isn't changed: only a failed preload makes it `false`, because composables already show their defaults, or the old rules the SDK keeps serving. `error` clears when a later load succeeds, and a runtime whose preload failed is ready again. A failed `refresh()` also sets `error`, calls `onError` and rethrows, and leaves `isReady` as it was.
+
+After a failed load, `@zenmanage/sdk` waits 30 seconds (or `cacheTtl`, if that is shorter) before a read asks the API again. A new context or new defaults, another server request and another server helper call don't start another request during that wait. `refresh()` doesn't wait.
 
 `refresh()` also throws, so you can show a retry:
 
@@ -284,7 +286,7 @@ if (error.value) {
 On the server, composables load their flags while Vue renders (`onServerPrefetch`), so the HTML carries the real values. Three things to know:
 
 - The server needs a `srv_` key, read from a server-only environment variable. The browser needs a `cli_` key.
-- On the server the plugin shares one client between requests, so the rules are fetched once, not once per request. With `@zenmanage/sdk` 5.1.0 or later they are also parsed once per cache lifetime; with earlier versions every request parses them again. Server clients cache rules for 60 seconds unless you set `cacheTtl`.
+- On the server the plugin shares one client between requests, so the rules are fetched and parsed once per cache lifetime, not once per request. Server clients cache rules for 60 seconds unless you set `cacheTtl`.
 - The browser has to start from the same values, or hydration mismatches. After rendering, ask the runtime for the flags the page read and give them to the browser's plugin.
 
 ```ts
@@ -302,7 +304,7 @@ const bootstrap = buildBootstrapScript(await plugin.runtime.getBootstrapPayload(
 app.use(createZenmanagePlugin({ environmentToken: 'cli_your_client_key_here' }));
 ```
 
-The browser's plugin reads that `<script>` tag by itself. The payload holds only the flags the page read, and the context only if you ask for it with `getBootstrapPayload({ includeContext: true })`. The browser starts from the server's values, then switches to its own once its rules load, including rules that hold no flags: your defaults show then. If they never load, or the load fails, the server's values stay. A server value of another type than your default shows as the server read it: `false`, `0`, `''`, `{}` or `[]`. Telling the two apart needs `@zenmanage/sdk` 5.2.0 or later: with an earlier version, rules with no flags also keep the server's values.
+The browser's plugin reads that `<script>` tag by itself. The payload holds only the flags the page read, and the context only if you ask for it with `getBootstrapPayload({ includeContext: true })`. The browser starts from the server's values, then switches to its own once its rules load, including rules that hold no flags: your defaults show then. If they never load, or the load fails, the server's values stay. A server value of another type than your default shows as the server read it: `false`, `0`, `''`, `{}` or `[]`.
 
 See [docs/SSR.md](docs/SSR.md) for Vite SSR and Nuxt in full.
 
