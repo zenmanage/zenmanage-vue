@@ -1,4 +1,10 @@
-import { DefaultsCollection, type Context, type FlagManager, type FlagValue } from '@zenmanage/sdk';
+import {
+  DefaultsCollection,
+  type Context,
+  type FlagManager,
+  type FlagValue,
+  type Zenmanage,
+} from '@zenmanage/sdk';
 import {
   effectScope,
   isRef,
@@ -26,6 +32,13 @@ import {
   type ZenmanagePluginOptions,
   type ZenmanageRuntime,
 } from './types';
+
+/**
+ * Clients whose rules have loaded at least once. `@zenmanage/sdk` keeps loaded rules when a later
+ * load fails, and every manager made from the client shares them, so a new context or new defaults
+ * still has rules to answer from. A list of flags alone can't say so: rules may hold no flags.
+ */
+const clientsWithRules = new WeakSet<Zenmanage>();
 
 function toError(error: unknown): Error {
   return error instanceof Error ? error : new Error(String(error));
@@ -143,6 +156,7 @@ export function createRuntime(options: ZenmanagePluginOptions): ZenmanageRuntime
    */
   function verifyLoad(target: FlagManager): void {
     if (loadErrorOf(target) === null) {
+      clientsWithRules.add(client);
       verifiedLoad.value = target;
     }
   }
@@ -209,7 +223,8 @@ export function createRuntime(options: ZenmanagePluginOptions): ZenmanageRuntime
 
         if (loadError) {
           error.value = loadError;
-          isReady.value = false;
+          // With rules from an earlier load the runtime is ready all the same
+          isReady.value = flags.length > 0 || clientsWithRules.has(client);
           report(loadError);
           return;
         }

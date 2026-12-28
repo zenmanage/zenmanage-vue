@@ -97,4 +97,41 @@ describe('the plugin in an outage', () => {
     expect(result.checkout.value.value).toBe('one-page');
     expect(api.requests).toHaveLength(REQUESTS_PER_FAILED_LOAD);
   });
+
+  it.each([
+    ['hold flags', [flag('checkout', 'one-page')], 'one-page'],
+    ['hold no flags', [], 'fallback'],
+  ])(
+    'stays ready for a new context or new defaults after a failed refresh(), when the rules %s',
+    async (_, listed, value) => {
+      api.setFlags(listed);
+      const { result, runtime, ready, change, userId, banner } = mountForUser();
+      await ready();
+      expect(runtime.isReady.value).toBe(true);
+
+      api.goOffline();
+      await expect(runtime.refresh()).rejects.toThrow('fetch failed');
+      const failure = runtime.error.value;
+      expect(failure).toBeInstanceOf(Error);
+
+      for (const apply of [() => (userId.value = 'user-2'), () => (banner.value = 'winter')]) {
+        await change(apply);
+        expect(runtime.isReady.value).toBe(true);
+        expect(runtime.error.value).toBe(failure);
+        expect(result.checkout.value.value).toBe(value);
+      }
+    }
+  );
+
+  it('stays not ready for a new context or new defaults when no rules ever loaded', async () => {
+    api.goOffline();
+    const { runtime, ready, change, userId, banner } = mountForUser();
+    await ready();
+    expect(runtime.isReady.value).toBe(false);
+
+    await change(() => (userId.value = 'user-2'));
+    expect(runtime.isReady.value).toBe(false);
+    await change(() => (banner.value = 'winter'));
+    expect(runtime.isReady.value).toBe(false);
+  });
 });
