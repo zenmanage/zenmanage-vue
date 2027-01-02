@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Attribute, Context, Flag } from '@zenmanage/sdk';
 import {
   buildBootstrapPayload,
@@ -69,6 +69,28 @@ describe('buildBootstrapPayload', () => {
 
     expect(stamp).toBeGreaterThanOrEqual(before);
     expect(stamp).toBeLessThanOrEqual(Date.now());
+  });
+
+  // `@zenmanage/sdk` 5.5.0 reports usage when `getValue()` is first called on a flag from
+  // `all()`, and has `peekValue()` for reads that aren't a use.
+  it('reads flags without counting them as used', () => {
+    const getValue = vi.fn(() => 'counted');
+    const newer = Object.assign(Flag.fromObject(flag('variant', 'b')), {
+      getValue,
+      peekValue: () => 'b',
+    });
+
+    expect(buildBootstrapPayload([newer], { generatedAt }).flags).toEqual({ variant: 'b' });
+    expect(getValue).not.toHaveBeenCalled();
+  });
+
+  it('falls back to getValue() on an SDK without peekValue()', () => {
+    const older = Object.assign(Flag.fromObject(flag('variant', 'b')), {
+      getValue: () => 'b',
+      peekValue: undefined,
+    });
+
+    expect(buildBootstrapPayload([older], { generatedAt }).flags).toEqual({ variant: 'b' });
   });
 });
 

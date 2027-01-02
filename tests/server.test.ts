@@ -397,5 +397,27 @@ describe('server helpers', () => {
       expect(without.context).toBeUndefined();
       expect(withContext.context).toMatchObject({ type: 'user', identifier: 'u-1' });
     });
+
+    it.each([{ keys: undefined }, { keys: ['a', 'b'] }])(
+      'reports no usage for the flags it packs (keys: $keys)',
+      async ({ keys }) => {
+        const api = installFakeApi([flag('a', true), flag('b', 'x')]);
+
+        const payload = await getBootstrapPayload({ environmentToken: TOKEN, keys });
+        await new Promise((resolve) => setTimeout(resolve, 0));
+
+        expect(payload.flags).toEqual({ a: true, b: 'x' });
+        expect(api.usageReports()).toEqual([]);
+      }
+    );
+
+    it('leaves the reports of ordinary reads alone', async () => {
+      const api = installFakeApi([flag('a', true), flag('b', 'x')]);
+      await getBootstrapPayload({ environmentToken: TOKEN });
+
+      await getServerFlag({ environmentToken: TOKEN, key: 'a', defaultValue: false });
+
+      expect(api.usageReports()).toHaveLength(1);
+    });
   });
 });
