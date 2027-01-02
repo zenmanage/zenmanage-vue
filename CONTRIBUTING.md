@@ -19,7 +19,7 @@ Lockfile: generate it with npm 10 (what Node 22 ships). Both npm 10 and npm 11 i
 
 ## Dependency overrides
 
-The `overrides` in `package.json` move two indirect development dependencies off versions with security alerts: `minimatch` (under `editorconfig`) and `esbuild` (under `tsup`, which only accepts 0.27). None of them ship in the package. Remove each one once its parent accepts a fixed version.
+The `tsup` entry in `overrides` in `package.json` moves `esbuild`, an indirect development dependency, off a version with security alerts (`tsup` only accepts 0.27). It doesn't ship in the package. Remove the entry once `tsup` accepts a fixed version.
 
 ## Branching
 

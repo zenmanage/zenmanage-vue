@@ -99,9 +99,6 @@
   },
   "overrides": {
     "@typescript/native": "$@typescript/native",
-    "editorconfig": {
-      "minimatch": "^11.0.8"
-    },
     "tsup": {
       "esbuild": "^0.28.1"
     }
