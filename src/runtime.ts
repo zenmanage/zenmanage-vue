@@ -20,6 +20,7 @@ import {
   contextFromBootstrapPayload,
   defaultsFromBootstrapPayload,
   readBootstrapPayloadFromDocument,
+  peekValue,
 } from './bootstrap';
 import { createPluginClient } from './client';
 import { describeDefaults, mergeDefaults } from './defaults';
@@ -332,7 +333,7 @@ export function createRuntime(options: ZenmanagePluginOptions): ZenmanageRuntime
       flags = Object.fromEntries(
         loaded
           .filter((flag) => wanted.has(flag.getKey()))
-          .map((flag) => [flag.getKey(), flag.getValue()])
+          .map((flag) => [flag.getKey(), peekValue(flag)])
       );
     } else {
       // What the page displayed, including flags answered from a default: the browser has to
