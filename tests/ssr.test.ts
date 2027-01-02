@@ -180,6 +180,15 @@ describe('the payload for the browser', () => {
     expect(payload.flags).toEqual({ a: true, c: 3 });
   });
 
+  it('reports no usage for named flags the page did not read', async () => {
+    const api = installFakeApi([flag('a', true), flag('b', 'x')]);
+
+    const { runtime } = await render(() => [], { enableUsageReporting: true });
+    await runtime.getBootstrapPayload({ keys: ['a', 'b'] });
+
+    expect(api.usageReports()).toEqual([]);
+  });
+
   it('carries the context only when asked', async () => {
     installFakeApi([flag('a', true)]);
     const context = Context.single('user', 'u-1', 'Jane');
