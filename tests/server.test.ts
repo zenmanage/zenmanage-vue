@@ -410,5 +410,14 @@ describe('server helpers', () => {
         expect(api.usageReports()).toEqual([]);
       }
     );
+
+    it('leaves the reports of ordinary reads alone', async () => {
+      const api = installFakeApi([flag('a', true), flag('b', 'x')]);
+      await getBootstrapPayload({ environmentToken: TOKEN });
+
+      await getServerFlag({ environmentToken: TOKEN, key: 'a', defaultValue: false });
+
+      expect(api.usageReports()).toHaveLength(1);
+    });
   });
 });

@@ -83,6 +83,15 @@ describe('buildBootstrapPayload', () => {
     expect(buildBootstrapPayload([newer], { generatedAt }).flags).toEqual({ variant: 'b' });
     expect(getValue).not.toHaveBeenCalled();
   });
+
+  it('falls back to getValue() on an SDK without peekValue()', () => {
+    const older = Object.assign(Flag.fromObject(flag('variant', 'b')), {
+      getValue: () => 'b',
+      peekValue: undefined,
+    });
+
+    expect(buildBootstrapPayload([older], { generatedAt }).flags).toEqual({ variant: 'b' });
+  });
 });
 
 describe('serialization', () => {
